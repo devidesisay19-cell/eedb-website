@@ -30,6 +30,10 @@ function initializeSupabase() {
     );
 
     supabaseClient = db;
+    // Anonymous read-only client: public locations/detail reads use the Cloudflare custom domain.
+    window.eedbPublicDb = (typeof window.eedbCreatePublicReadClient === "function")
+        ? window.eedbCreatePublicReadClient(SUPABASE_URL, SUPABASE_KEY)
+        : null;
 
     console.log(
         "SUPABASE CLIENT CREATED SUCCESSFULLY"

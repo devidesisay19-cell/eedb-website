@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<link rel="preconnect" href="https://ubkfrpkapqnlaiscrxim.supabase.co" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co https://easternethiopindigitalbroker.pages.dev https://easternethiopiandigitalbroker.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://easternethiopindigitalbroker.pages.dev https://easternethiopiandigitalbroker.com; font-src 'self' data:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Revenue Dashboard | Eastern Ethiopia Digital Broker</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;background:#f4f7fb;color:#0f172a;font-size:14px;line-height:1.4}
+button{font:inherit;border:0;cursor:pointer}
+.top{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:#fff;border-bottom:1px solid #e2e8f0;position:sticky;top:0;z-index:20;gap:8px}
+.brand{display:flex;gap:10px;align-items:center}
+.bi{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,#0f766e,#14b8a6);color:#fff;display:grid;place-items:center;font-size:19px}
+.top b{font-size:15px;display:block}.top small{font-size:11px;color:#64748b}
+.tb{background:#fff;border:1px solid #e2e8f0;color:#334155;padding:9px 11px;border-radius:11px;font-weight:700;font-size:12.5px}
+main{width:min(980px,100%);margin:0 auto;padding:12px 12px 70px}
+.hero{position:relative;overflow:hidden;border-radius:22px;padding:18px;background:linear-gradient(135deg,#0f766e 0%,#115e59 55%,#134e4a 100%);color:#fff;box-shadow:0 14px 34px rgba(15,118,110,.25)}
+.hero:after{content:"";position:absolute;width:190px;height:190px;right:-70px;top:-90px;border-radius:50%;background:rgba(255,255,255,.09)}
+.hero h1{font-size:19px;font-weight:800;position:relative;z-index:1}.hero p{font-size:12px;opacity:.88;position:relative;z-index:1;margin-top:2px}
+.chip{display:inline-block;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:4px 10px;font-size:11px;font-weight:700;margin:10px 4px 0 0;position:relative;z-index:1}
+.periods{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 10px}
+.periods button{padding:8px 13px;border-radius:999px;background:#fff;border:1px solid #e2e8f0;font-weight:700;font-size:12.5px;color:#475467}
+.periods button.on{background:#0f766e;color:#fff;border-color:#0f766e;box-shadow:0 4px 12px rgba(15,118,110,.25)}
+input,select{width:100%;padding:11px;border:1px solid #d0d5dd;border-radius:12px;font:inherit;background:#fff}
+.custom{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-bottom:10px}
+.custom button{background:#0f766e;color:#fff;border-radius:12px;padding:0 16px;font-weight:800}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+@media(min-width:700px){.stats{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.stat{position:relative;overflow:hidden;background:#fff;border:1px solid #e2e8f0;border-radius:18px;padding:14px;box-shadow:0 8px 24px rgba(15,23,42,.06)}
+.stat:after{content:"";position:absolute;right:-26px;bottom:-38px;width:84px;height:84px;border-radius:50%;background:#ecfdf5}
+.ico{position:relative;z-index:1;width:36px;height:36px;border-radius:12px;display:grid;place-items:center;font-size:18px;margin-bottom:8px}
+.num{position:relative;z-index:1;font-size:21px;font-weight:900;letter-spacing:-.5px}
+.stat small{position:relative;z-index:1;display:block;color:#64748b;font-size:11px;font-weight:600}
+.card{background:#fff;border:1px solid #e2e8f0;border-radius:18px;padding:14px;margin-bottom:12px;box-shadow:0 6px 20px rgba(15,23,42,.05)}
+.sh{display:flex;justify-content:space-between;align-items:center;margin:2px 2px 10px}
+.sh h3{font-size:16px;font-weight:800}.sh span{font-size:12px;color:#64748b}
+.cats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
+@media(min-width:700px){.cats{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.cat{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:12px}
+.cat b{display:block;font-size:13px;margin:6px 0 2px}.cat span{font-size:11.5px;color:#64748b;display:block}
+.cat .v{font-weight:800;color:#0f766e;font-size:14px;margin-top:4px}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;font-size:12px;min-width:640px}
+th{font-weight:700;color:#64748b;padding:7px 6px;text-align:center;font-size:11px;white-space:nowrap}
+td{padding:10px 6px;text-align:center;border-top:1px solid #edf2f7;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;font-weight:700;position:sticky;left:0;background:#fff}
+tr.t td{font-weight:800;color:#0f766e;background:#f0fdfa}
+tr.br{cursor:pointer}
+.mu{color:#667085;font-size:11px;font-weight:500;display:block}
+.rates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.rates label{font-size:12px;font-weight:700;color:#475467}
+.rates input{margin-top:4px}
+.vb{width:100%;background:#0f766e;color:#fff;border-radius:12px;padding:12px;font-weight:800;margin-top:10px}
+.note{font-size:11.5px;color:#667085;margin-top:8px}
+.empty{text-align:center;color:#667085;padding:26px 10px}
+.login{background:#fff;border-radius:18px;padding:22px;margin-top:40px;text-align:center}
+.login a{display:inline-block;margin-top:12px;background:#0f766e;color:#fff;padding:12px 20px;border-radius:12px;text-decoration:none;font-weight:700}
+.modal{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:50;display:none;align-items:flex-end;justify-content:center}
+.modal.on{display:flex}
+.sheet{background:#fff;width:min(720px,100%);max-height:90vh;overflow:auto;border-radius:22px 22px 0 0;padding:16px}
+.deal{padding:10px 0;border-top:1px solid #edf2f7;display:flex;justify-content:space-between;gap:10px}
+.deal.void{opacity:.5;text-decoration:line-through}
+.bg{display:inline-flex;padding:3px 8px;border-radius:999px;font-size:10.5px;font-weight:800;margin-left:6px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#0f172a;color:#fff;padding:11px 16px;border-radius:12px;font-weight:700;font-size:13px;z-index:99;display:none;max-width:90%}
+@media(max-width:600px){.top{padding:10px 10px}.top small{display:none}.tb{padding:7px 9px;font-size:11.5px}.top b{font-size:14px}.bi{width:34px;height:34px}}
+@media print{.top,.periods,.custom,.modal,.toast{display:none!important}body{background:#fff}.card,.stat,.cat{box-shadow:none}}
+</style>
+<script src="offline-banner.js"></script>
+<script src="cdn-config.js"></script>
+<script src="perf.js"></script>
+</head>
+<body>
+<div class="top"><div class="brand"><div class="bi">💰</div><div><b>Revenue Dashboard</b><small>Eastern Ethiopia Digital Broker</small></div></div><div><button class="tb" onclick="window.print()">Print / PDF</button> <button class="tb" id="back" style="display:none" onclick="location.href='admin-dashboard.html'">← Back</button> <button class="tb" id="out" style="display:none">Logout</button></div></div>
+<main id="app"><div class="empty">Loading…</div></main>
+<div class="modal" id="modal" onclick="if(event.target===this)this.classList.remove('on')"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast"></div>
+<script>
+const client = window.supabase.createClient("https://ubkfrpkapqnlaiscrxim.supabase.co","sb_publishable_5EokG_AyxU4BvcMiq1zyqg_B-NIMoeE");
+const $=id=>document.getElementById(id);
+const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>Number(n||0).toLocaleString(undefined,{maximumFractionDigits:0});
+const KINDS=[['property','Property','🏠','#ecfdf5'],['car','Car','🚗','#dbeafe'],['job','Job','💼','#fef3c7'],['marketplace','Marketplace','🛒','#ede9fe']];
+const PERIODS=[['d','Today',0],['1m','1 month',1],['3m','3 months',3],['6m','6 months',6],['10m','10 months',10],['1y','1 year',12],['c','Custom',0]];
+let me=null,isAll=false,isSuper=false,cities=[],city='',per='1m',cFrom='',cTo='',data=[],rates={},range={from:'',to:''},detailBroker=null;
+const addisDay=d=>new Date(d).toLocaleDateString('en-CA',{timeZone:'Africa/Addis_Ababa'});
+const today=addisDay(new Date());
+function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.x);toast.x=setTimeout(()=>t.style.display='none',3200);}
+function gate(m){$('app').innerHTML='<div class="login"><p>'+esc(m)+'</p><a href="index.html">Go to login</a></div>';}
+function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function calc(){
+  if(per==='c'){return {from:cFrom||today,to:cTo||today};}
+  const p=PERIODS.find(x=>x[0]===per);if(per==='d')return {from:today,to:today};
+  const [y,m,d]=today.split('-').map(Number);const tm=m-1-p[2];
+  const last=new Date(y,tm+1,0).getDate();const f=new Date(y,tm,Math.min(d,last));f.setDate(f.getDate()+1);
+  return {from:ymd(f),to:today};
+}
+async function init(){
+  try{
+    const user=await eedbUser(client);
+    if(!user) return gate('Please log in as revenue office staff, Super Admin or Investor.');
+    const r=await eedbWithTimeout(client.rpc('eedb_my_revenue_info'),15000);
+    const i=r.data&&r.data[0];
+    if(r.error||!i) return gate('Revenue dashboard is only for revenue office staff, Super Admin and Investor.');
+    me=i;isAll=i.me_role!=='revenue';isSuper=i.me_role==='super_admin';
+    if(!isAll&&!i.city_id) return gate('Super Admin has not assigned a city to this revenue account yet.');
+    $('out').style.display=i.me_role==='revenue'?'':'none';$('back').style.display=isAll?'':'none';
+    if(i.me_role==='investor')$('back').onclick=()=>location.href='investor-dashboard.html';
+    if(isAll){const {data:l}=await client.from('locations').select('id,name').eq('type','city').eq('is_active',true).order('name');cities=l||[];}
+    else city=i.city_id;
+    await load();
+  }catch(e){gate((e&&e.message)||'Could not load. Check your connection.');}
+}
+async function load(){
+  range=calc();
+  const [rp,rt]=await Promise.all([
+    client.rpc('eedb_revenue_report',{p_from:range.from,p_to:range.to,p_city:isAll&&city?city:null}),
+    client.from('revenue_rates').select('kind,rate_percent')]);
+  if(rp.error) return gate(rp.error.message+' (run database/22_revenue_system.sql first)');
+  data=rp.data||[];rates={};(rt.data||[]).forEach(x=>rates[x.kind]=Number(x.rate_percent));
+  render();
+}
+function agg(){
+  const B={},C={},T={deals:0,amount:0,commission:0,tax:0},K={};
+  KINDS.forEach(k=>K[k[0]]={sold:0,rented:0,done:0,amount:0});
+  data.forEach(r=>{
+    const b=B[r.broker_id]||(B[r.broker_id]={id:r.broker_id,name:r.broker_name,city:r.city_name,cid:r.city_id,sp:0,rp:0,sc:0,rc:0,j:0,sm:0,rm:0,deals:0,amount:0,commission:0,tax:0});
+    const c=C[r.city_id]||(C[r.city_id]={name:r.city_name,brokers:new Set(),deals:0,amount:0,commission:0,tax:0});c.brokers.add(r.broker_id);
+    if(!r.kind)return;
+    const n=r.deals,s=r.deal_status;
+    if(r.kind==='property'){s==='sold'?b.sp+=n:b.rp+=n;} else if(r.kind==='car'){s==='sold'?b.sc+=n:b.rc+=n;}
+    else if(r.kind==='job'){b.j+=n;} else {s==='sold'?b.sm+=n:b.rm+=n;}
+    b.deals+=n;b.amount+=Number(r.amount);b.commission+=Number(r.commission);b.tax+=Number(r.est_tax);
+    c.deals+=n;c.amount+=Number(r.amount);c.commission+=Number(r.commission);c.tax+=Number(r.est_tax);
+    T.deals+=n;T.amount+=Number(r.amount);T.commission+=Number(r.commission);T.tax+=Number(r.est_tax);
+    const k=K[r.kind];if(s==='sold')k.sold+=n;else if(s==='rented')k.rented+=n;else k.done+=n;k.amount+=Number(r.amount);
+  });
+  return {B:Object.values(B),C:Object.values(C),T,K};
+}
+function render(){
+  const A=agg();
+  const label=isAll?(city?(cities.find(c=>c.id===city)||{}).name:'All cities'):me.city_name;
+  let h='<div class="hero"><h1>'+(isAll?'Revenue Report':'Revenue Office')+' · '+esc(label)+'</h1><p>'+esc(me.me_name)+' · '+range.from+(range.to!==range.from?' → '+range.to:'')+'</p><span class="chip">🧾 Sold / rented / completed deals per broker</span><span class="chip">🔒 Locked records</span></div>';
+  h+='<div class="periods">'+PERIODS.map(p=>'<button class="'+(per===p[0]?'on':'')+'" onclick="setP(\''+p[0]+'\')">'+p[1]+'</button>').join('')+'</div>';
+  if(per==='c') h+='<div class="custom"><input type="date" id="cf" value="'+(cFrom||today)+'" max="'+today+'"><input type="date" id="ct" value="'+(cTo||today)+'" max="'+today+'"><button onclick="applyC()">Apply</button></div>';
+  if(isAll) h+='<select onchange="city=this.value;load()" style="margin-bottom:6px"><option value="">All cities</option>'+cities.map(c=>'<option value="'+c.id+'"'+(c.id===city?' selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select>';
+  const S=[['🧾','#ecfdf5','Total deals',A.T.deals],['💵','#dbeafe','Deal value (ETB)',money(A.T.amount)],['🤝','#fef3c7','Commission - tax base (ETB)',money(A.T.commission)],['🏛️','#ede9fe','Estimated tax (ETB)',money(A.T.tax)]];
+  h+='<div class="stats">'+S.map(s=>'<div class="stat"><div class="ico" style="background:'+s[1]+'">'+s[0]+'</div><div class="num">'+s[3]+'</div><small>'+s[2]+'</small></div>').join('')+'</div>';
+  h+='<div class="cats">'+KINDS.map(k=>{const x=A.K[k[0]];return '<div class="cat" style="border-top:3px solid #0f766e"><div class="ico" style="background:'+k[3]+';margin:0">'+k[2]+'</div><b>'+k[1]+'</b><span>'+(k[0]==='job'?'Completed '+x.done:'Sold '+x.sold+' · Rented '+x.rented)+'</span><span class="v">ETB '+money(x.amount)+'</span></div>';}).join('')+'</div>';
+  if(isAll&&!city&&A.C.length>1){
+    h+='<div class="card"><div class="sh" style="margin-top:0"><h3>By city</h3><span>'+A.C.length+' cities</span></div><div class="scroll"><table><tr><th>City</th><th>Brokers</th><th>Deals</th><th>Value</th><th>Commission</th><th>Est. tax</th></tr>'+
+      A.C.map(c=>'<tr><td>'+esc(c.name)+'</td><td>'+c.brokers.size+'</td><td>'+c.deals+'</td><td>'+money(c.amount)+'</td><td>'+money(c.commission)+'</td><td>'+money(c.tax)+'</td></tr>').join('')+'</table></div></div>';
+  }
+  h+='<div class="card"><div class="sh" style="margin-top:0"><h3>Brokers</h3><span>Tap a name to see the deal records</span></div>';
+  if(!A.B.length) h+='<div class="empty">No broker is assigned in this city yet.</div>';
+  else{
+    h+='<div class="scroll"><table><tr><th>Broker</th>'+(isAll&&!city?'<th>City</th>':'')+'<th>Prop<span class="mu">sold/rent</span></th><th>Car<span class="mu">sold/rent</span></th><th>Job<span class="mu">done</span></th><th>Market<span class="mu">sold/rent</span></th><th>Deals</th><th>Value</th><th>Commission</th><th>Est. tax</th></tr>';
+    h+=A.B.map(b=>'<tr class="br" onclick="openDeals(\''+b.id+'\',\''+esc(b.name).replace(/\'/g,'')+'\')"><td>'+esc(b.name)+'</td>'+(isAll&&!city?'<td>'+esc(b.city)+'</td>':'')+'<td>'+b.sp+' / '+b.rp+'</td><td>'+b.sc+' / '+b.rc+'</td><td>'+b.j+'</td><td>'+b.sm+' / '+b.rm+'</td><td>'+b.deals+'</td><td>'+money(b.amount)+'</td><td>'+money(b.commission)+'</td><td>'+money(b.tax)+'</td></tr>').join('');
+    const sum=k=>A.B.reduce((a,b)=>a+b[k],0);
+    h+='<tr class="t"><td>Total</td>'+(isAll&&!city?'<td></td>':'')+'<td>'+sum('sp')+' / '+sum('rp')+'</td><td>'+sum('sc')+' / '+sum('rc')+'</td><td>'+sum('j')+'</td><td>'+sum('sm')+' / '+sum('rm')+'</td><td>'+A.T.deals+'</td><td>'+money(A.T.amount)+'</td><td>'+money(A.T.commission)+'</td><td>'+money(A.T.tax)+'</td></tr></table></div>';
+  }
+  h+='<p class="note">Each deal is recorded automatically at the moment the broker marks a post Sold / Rented / Completed. Records cannot be edited or deleted; if a post is re-opened its record is marked void and is not counted.</p></div>';
+  h+='<div class="card"><div class="sh" style="margin-top:0"><h3>Tax rates</h3><span>'+(isSuper?'Set by Super Admin':'Read only')+'</span></div><div class="rates">'+KINDS.map(k=>'<div><label>'+k[2]+' '+k[1]+' (%)</label><input type="number" min="0" max="100" step="0.01" id="rt_'+k[0]+'" value="'+(rates[k[0]]||0)+'"'+(isSuper?'':' disabled')+'></div>').join('')+'</div>'+
+    (isSuper?'<button class="vb" onclick="saveRates()">Save tax rates</button>':'')+'<p class="note">Estimated tax = broker commission × rate. Use the rates that apply under the current tax law; the estimate is a guide, not a tax assessment.</p></div>';
+  $('app').innerHTML=h;
+}
+function setP(p){per=p;if(p==='c'){render();}else load();}
+function applyC(){cFrom=$('cf').value;cTo=$('ct').value;if(!cFrom||!cTo||cFrom>cTo)return toast('Choose a valid date range');load();}
+async function saveRates(){
+  for(const k of KINDS){const v=Number($('rt_'+k[0]).value||0);if(v<0||v>100)return toast('Rate must be 0–100');
+    const {error}=await client.rpc('eedb_set_tax_rate',{p_kind:k[0],p_rate:v});if(error)return toast(error.message);}
+  toast('Tax rates saved');await load();
+}
+async function openDeals(id,name){
+  $('sheet').innerHTML='<h3 style="font-size:17px;font-weight:800">'+esc(name)+'</h3><div class="empty">Loading…</div>';$('modal').classList.add('on');
+  const {data:d,error}=await client.rpc('eedb_revenue_deals',{p_from:range.from,p_to:range.to,p_city:isAll&&city?city:null,p_broker:id,p_limit:200});
+  if(error){$('sheet').innerHTML='<div class="empty">'+esc(error.message)+'</div>';return;}
+  const ok=(d||[]).filter(x=>!x.voided_at);
+  $('sheet').innerHTML='<h3 style="font-size:17px;font-weight:800">'+esc(name)+'</h3><p class="note" style="margin:2px 0 8px">'+range.from+(range.to!==range.from?' → '+range.to:'')+' · '+ok.length+' deals'+((d||[]).length-ok.length?' · '+((d||[]).length-ok.length)+' void':'')+'</p>'+
+   ((d||[]).length?(d||[]).map(x=>{const k=KINDS.find(z=>z[0]===x.kind);const st=x.deal_status==='filled'?'Completed':x.deal_status==='sold'?'Sold':'Rented';
+    return '<div class="deal'+(x.voided_at?' void':'')+'"><div><b>'+(k?k[2]:'')+' '+esc(x.title)+'</b><span class="mu">'+new Date(x.closed_at).toLocaleString()+' · by '+esc(x.closed_by_name||'—')+(x.voided_at?' · VOID: '+esc(x.void_reason||''):'')+'</span></div><div style="text-align:right;font-weight:800;color:#0f766e">ETB '+money(x.amount)+'<span class="mu">'+st+(x.commission?' · fee '+money(x.commission):'')+'</span></div></div>';}).join(''):'<div class="empty">No deals in this period.</div>')+
+   '<button class="vb" onclick="$(\'modal\').classList.remove(\'on\')">Close</button>';
+}
+$('out').onclick=async()=>{await client.auth.signOut();location.href='index.html';};
+window.eedbClient=client;
+eedbWatchdog('app',20000);
+init();
+</script>
+<script src="notify.js"></script>
+<script src="site-config.js"></script>
+<script src="account.js"></script>
+</body>
+</html>

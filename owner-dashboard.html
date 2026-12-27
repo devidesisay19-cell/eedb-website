@@ -4,6 +4,7 @@
 <link rel="preconnect" href="https://ubkfrpkapqnlaiscrxim.supabase.co" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co https://easternethiopindigitalbroker.pages.dev https://easternethiopiandigitalbroker.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://easternethiopindigitalbroker.pages.dev https://easternethiopiandigitalbroker.com; font-src 'self' data:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#0f766e">
 
@@ -671,7 +672,7 @@ button{
 .modal{
   position:fixed;
   inset:0;
-  z-index:100;
+  z-index:10000;
   display:none;
   align-items:center;
   justify-content:center;
@@ -802,7 +803,8 @@ button{
   margin-top:12px;
 }
 
-.photo{
+.photo,
+.photo-preview{
   position:relative;
   aspect-ratio:1;
   overflow:hidden;
@@ -810,13 +812,15 @@ button{
   background:#e2e8f0;
 }
 
-.photo img{
+.photo img,
+.photo-preview img{
   width:100%;
   height:100%;
   object-fit:cover;
 }
 
-.photo .remove{
+.photo .remove,
+.photo-preview .photo-remove{
   position:absolute;
   top:5px;
   right:5px;
@@ -1051,6 +1055,7 @@ button{
 </style>
 
 <script src="offline-banner.js"></script>
+<script src="cdn-config.js"></script>
 <script src="perf.js"></script>
 </head>
 
@@ -2510,7 +2515,7 @@ Area / Kebele is optional.
 </strong>
 
 <small>
-    JPG / PNG / WEBP • max 5MB each • up to 5 photos
+    JPG / PNG / WEBP • max 5MB each • up to 3 photos
 </small>
 
 <label class="photo-btn">
@@ -3396,7 +3401,7 @@ async function handleCarPhotos(e){
 
     if(!files.length) return;
 
-    const MAX_PHOTOS = 5;
+    const MAX_PHOTOS = 3;
     let skipped = 0;
     let unreadable = 0;
     let tooMany = false;
@@ -3422,7 +3427,7 @@ async function handleCarPhotos(e){
 
     // One quiet summary instead of an alert per photo
     if(tooMany && typeof toast === "function"){
-        toast("Maximum 5 photos. Extra photos were ignored.", "warning");
+        toast("Maximum 3 photos. Extra photos were ignored.", "warning");
     }else if(skipped && typeof toast === "function"){
         toast("Only image files are allowed.", "warning");
     }
@@ -3505,7 +3510,7 @@ async function handleMarketplacePhotos(e){
 
     if(!files.length) return;
 
-    const MAX_PHOTOS = 5;
+    const MAX_PHOTOS = 3;
     let skipped = 0;
     let unreadable = 0;
     let tooMany = false;
@@ -3531,7 +3536,7 @@ async function handleMarketplacePhotos(e){
 
     // One quiet summary instead of an alert per photo
     if(tooMany && typeof toast === "function"){
-        toast("Maximum 5 photos. Extra photos were ignored.", "warning");
+        toast("Maximum 3 photos. Extra photos were ignored.", "warning");
     }else if(skipped && typeof toast === "function"){
         toast("Only image files are allowed.", "warning");
     }
@@ -3697,7 +3702,6 @@ function openCarModal(){
 
 
     modal.classList.add("show");
-    modal.style.display = "flex";
 }
 
 
@@ -4332,7 +4336,6 @@ function openMarketplaceModal(){
     }
 
     modal.classList.add("show");
-    modal.style.display = "flex";
 }
 
 
@@ -7460,6 +7463,7 @@ function marketplaceCard(item){
                     >
                         👁 View
                     </button>
+                    <button class="action" type="button" onclick="eedbMarkStatus('marketplace_items', 'seller_id', '${item.id}', (String(item.listing_type||'').toLowerCase()==='rent') ? 'rented' : 'sold')">🏷 Sold / Rented</button>
 
                     <button
                         class="action"
@@ -7903,7 +7907,7 @@ function carCard(car){
                     >
                         👁 View
                     </button>
-
+                    <button class="action" type="button" onclick="eedbMarkStatus('cars', 'seller_id', '${car.id}', (String(car.listing_type||'').toLowerCase()==='rent') ? 'rented' : 'sold')">🏷 Sold / Rented</button>
 
                     <button
                         class="action"
@@ -8216,6 +8220,21 @@ function stats(){
 /* =========================================================
    RENDER PROPERTIES
 ========================================================= */
+
+/* Owner can mark their own listing Sold or Rented (DB trigger allows it). */
+async function eedbMarkStatus(table, ownerCol, id, status){
+    if(!confirm("Mark this listing as " + status.toUpperCase() + "? It will be removed from the public home page.")) return;
+    const { error } = await supabaseClient
+        .from(table)
+        .update({ status: status })
+        .eq("id", id)
+        .eq(ownerCol, currentUser.id);
+    if(error){ toast("Could not update: " + error.message, "error"); return; }
+    toast("Listing marked as " + status + ".", "success");
+    if(table === "properties"){ renderProperties(); }
+    else if(table === "marketplace_items"){ renderMarketplace(); }
+    else { renderCars(); }
+}
 
 async function renderProperties(){
 
@@ -8574,9 +8593,9 @@ function card(p){
                 >
                     👁 View
                 </button>
+                    <button class="action" type="button" onclick="eedbMarkStatus('properties', 'owner_id', '${p.id}', (String(p.listing_type||'').toLowerCase()==='rent') ? 'rented' : 'sold')">🏷 Sold / Rented</button>
 
-
-                <button
+                    <button
                     class="action"
                     onclick="editProperty('${p.id}')"
                 >
@@ -10558,6 +10577,7 @@ function closeModal(id){
         modal.classList.remove(
             "show"
         );
+        modal.style.display = "";
 
     }
 
@@ -10581,6 +10601,7 @@ document.addEventListener(
             e.target.classList.remove(
                 "show"
             );
+            e.target.style.display = "";
 
         }
 
@@ -10605,10 +10626,7 @@ document.addEventListener(
                     ".modal.show"
                 )
                 .forEach(
-                    modal =>
-                        modal.classList.remove(
-                            "show"
-                        )
+                    modal => { modal.classList.remove("show"); modal.style.display = ""; }
                 );
 
         }

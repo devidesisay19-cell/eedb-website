@@ -44,28 +44,90 @@ const EEDB = (() => {
   /* ---- Photo helpers (shared by admin + owner pages) ---- */
   const IMG_EXT = /\.(jpe?g|png|webp|gif|bmp|heic|heif)$/i;
   const looksLikeImage = f => !!f && ((f.type && f.type.startsWith('image/')) || IMG_EXT.test(f.name || '') || !f.type);
-  // Reads a picked file, downsizes to max 1600px and re-encodes as JPEG so that
-  // odd formats (HEIC, no mime type) and large camera photos upload reliably.
-  async function prepareImage(file, maxSide = 1600){
+  // ---- Smart photo compression (shared by admin, broker, owner pages) ----
+  // Main photo: longest side <= maxSide (default 1280 px), encoded as JPEG and squeezed to <= targetKB (default 120 KB)
+  // by binary-searching the JPEG quality (0.45 - 0.85); if even 0.45 is too big the picture is scaled down 15% at a time (min 640 px).
+  // Thumbnail: longest side 480 px, <= 50 KB, same method (min 240 px). EXIF rotation is applied; transparent PNGs get a white background.
+  async function decodeImage(file){
     const buffer = await file.arrayBuffer();
     if(!buffer || !buffer.byteLength) throw new Error('empty file');
     const src = new Blob([buffer], {type: file.type || 'image/jpeg'});
     let bmp = null;
-    if(window.createImageBitmap){ try{ bmp = await createImageBitmap(src); }catch(_){ bmp = null; } }
+    if(window.createImageBitmap){
+      try{ bmp = await createImageBitmap(src, {imageOrientation:'from-image'}); }
+      catch(_){ try{ bmp = await createImageBitmap(src); }catch(__){ bmp = null; } }
+    }
     if(!bmp){
       bmp = await new Promise((res, rej) => { const u=window.URL.createObjectURL(src); const i=new Image(); i.onload=()=>{window.URL.revokeObjectURL(u);res(i)}; i.onerror=()=>{window.URL.revokeObjectURL(u);rej(new Error('cannot decode'))}; i.src=u; });
     }
+    return bmp;
+  }
+  const toJpeg = (c, q) => new Promise(r => c.toBlob(r, 'image/jpeg', q));
+  async function squeeze(bmp, maxSide, targetBytes, minSide){
     const w0 = bmp.width || bmp.naturalWidth, h0 = bmp.height || bmp.naturalHeight;
-    const k = Math.min(1, maxSide / Math.max(w0, h0));
-    const c = document.createElement('canvas'); c.width = Math.round(w0*k); c.height = Math.round(h0*k);
-    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-    if(bmp.close) bmp.close();
-    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.82));
-    if(!blob) throw new Error('encode failed');
-    return new File([blob], (file.name||'photo').replace(/\.[^.]+$/, '') + '.jpg', {type:'image/jpeg'});
+    let side = Math.min(maxSide, Math.max(w0, h0)), best = null;
+    for(let round = 0; round < 8; round++){
+      const k = Math.min(1, side / Math.max(w0, h0));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(w0 * k)); c.height = Math.max(1, Math.round(h0 * k));
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(bmp, 0, 0, c.width, c.height);
+      let lo = 0.45, hi = 0.85, fit = null;
+      const top = await toJpeg(c, hi);
+      if(!top) throw new Error('encode failed');
+      if(top.size <= targetBytes) return top;
+      const bottom = await toJpeg(c, lo);
+      if(bottom && bottom.size <= targetBytes){
+        fit = bottom;
+        for(let i = 0; i < 5; i++){
+          const mid = (lo + hi) / 2, b = await toJpeg(c, mid);
+          if(b && b.size <= targetBytes){ fit = b; lo = mid; } else { hi = mid; }
+        }
+        return fit;
+      }
+      best = bottom || top;
+      if(side <= minSide) break;
+      side = Math.max(minSide, Math.round(side * 0.85));
+    }
+    return best;
+  }
+  const jpgName = (file, suffix) => (file.name || 'photo').replace(/\.[^.]+$/, '') + (suffix || '') + '.jpg';
+  async function prepareImage(file, maxSide = 1280, targetKB = 120){
+    const bmp = await decodeImage(file);
+    try{
+      const blob = await squeeze(bmp, maxSide, targetKB * 1024, 640);
+      if(!blob) throw new Error('encode failed');
+      return new File([blob], jpgName(file), {type:'image/jpeg'});
+    } finally { if(bmp.close) bmp.close(); }
+  }
+  async function makeThumbnail(file, targetKB = 50){
+    const bmp = await decodeImage(file);
+    try{
+      const blob = await squeeze(bmp, 480, targetKB * 1024, 240);
+      if(!blob) throw new Error('encode failed');
+      return new File([blob], jpgName(file, '.thumb'), {type:'image/jpeg'});
+    } finally { if(bmp.close) bmp.close(); }
+  }
+  // Thumbnail lives next to the main photo: "<name>.jpg" -> "<name>.thumb.jpg"
+  const thumbPath = p => String(p || '').replace(/\.[^./]+$/, '') + '.thumb.jpg';
+  const thumbUrl = u => (typeof u === 'string' && /\/storage\/v1\/object\/public\//.test(u) && !/\.thumb\.jpg(\?|$)/.test(u)) ? u.replace(/\.[^./?]+(\?.*)?$/, '.thumb.jpg') : u;
+  // Uploads the main photo and (best effort) its 50 KB thumbnail. Returns {path, thumbPath|null}. Throws only if the main upload fails.
+  async function uploadPhoto(bucket, path, file, cacheControl = '31536000'){
+    const up = await client.storage.from(bucket).upload(path, file, {contentType:'image/jpeg', cacheControl, upsert:false});
+    if(up.error) throw up.error;
+    let tp = null;
+    try{
+      const th = await makeThumbnail(file);
+      const tPath = thumbPath(path);
+      const tu = await client.storage.from(bucket).upload(tPath, th, {contentType:'image/jpeg', cacheControl, upsert:false});
+      if(!tu.error) tp = tPath;
+    }catch(_){ /* the card falls back to the main photo */ }
+    return {path, thumbPath: tp};
   }
   // Phone helpers for detail pages
   const waNumber = phone => { let n=String(phone||'').trim().replace(/[^\d+]/g,''); if(n.startsWith('0')) n='251'+n.slice(1); if(n.startsWith('+')) n=n.slice(1); return n; };
 
-  return {prepareImage,looksLikeImage,waNumber,client,esc,fmtMoney,normalizeRole,normalizeListingType,isFeaturedNow,isAdminRole,toast,children,path,sessionProfile,locations,cascade,getSelectedIds,locationText};
+  return {prepareImage,makeThumbnail,uploadPhoto,thumbPath,thumbUrl,looksLikeImage,waNumber,client,esc,fmtMoney,normalizeRole,normalizeListingType,isFeaturedNow,isAdminRole,toast,children,path,sessionProfile,locations,cascade,getSelectedIds,locationText};
 })();

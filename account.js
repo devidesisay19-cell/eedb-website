@@ -44,7 +44,8 @@
       var box = document.createElement("div");
       box.id = "eedbAccountFooter";
       box.style.cssText = "text-align:center;padding:14px;font:13px Arial,sans-serif;background:#fff;border-top:1px solid #e5e7eb";
-      box.innerHTML = '<a href="privacy.html" style="color:#0d47a1;margin:0 10px">Privacy</a>' +
+      box.innerHTML = '<a href="https://easternethiopiandigitalbroker.com/delete-account.html" style="color:#0d47a1;margin:0 10px">Delete page</a>' +
+        '<a href="privacy.html" style="color:#0d47a1;margin:0 10px">Privacy</a>' +
         '<a href="terms.html" style="color:#0d47a1;margin:0 10px">Terms</a>' +
         '<button type="button" onclick="eedbDeleteAccount()" style="background:#b42318;color:#fff;border:0;border-radius:8px;padding:6px 12px;margin:0 10px;cursor:pointer">Delete account</button>';
       document.body.appendChild(box);

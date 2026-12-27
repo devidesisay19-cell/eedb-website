@@ -4,20 +4,23 @@
 <link rel="preconnect" href="https://ubkfrpkapqnlaiscrxim.supabase.co" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co https://easternethiopindigitalbroker.pages.dev https://easternethiopiandigitalbroker.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://easternethiopindigitalbroker.pages.dev https://easternethiopiandigitalbroker.com; font-src 'self' data:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#155EEF">
+<meta name="theme-color" content="#0f766e">
 
 <title>Admin Dashboard | Eastern Ethiopia Digital Broker</title>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0"></script>
 <script src="storage-patch.js"></script>
 <script src="app-core.js"></script>
+<script src="admin-profile.js"></script>
+<script src="city-admin-report.js"></script>
 
 <style>
 :root{
-  --primary:#155EEF;
-  --primary-dark:#0B4ACB;
-  --primary-soft:#EFF4FF;
+  --primary:#0f766e;
+  --primary-dark:#115e59;
+  --primary-soft:#ecfdf5;
 
   --bg:#F4F7FB;
   --surface:#FFFFFF;
@@ -109,7 +112,7 @@ button:disabled{
   width:45px;
   height:45px;
   border-radius:14px;
-  background:linear-gradient(135deg,#155EEF,#7F56D9);
+  background:linear-gradient(135deg,#0f766e,#7F56D9);
   display:grid;
   place-items:center;
   font-weight:950;
@@ -356,7 +359,7 @@ button:disabled{
 .hero{
   background:
     radial-gradient(circle at 85% 20%,rgba(255,255,255,.17),transparent 28%),
-    linear-gradient(135deg,#155EEF,#6D45D8);
+    linear-gradient(135deg,#0f766e,#6D45D8);
   color:#fff;
   border-radius:24px;
   padding:26px;
@@ -486,7 +489,7 @@ button:disabled{
 
 .input:focus{
   border-color:var(--primary);
-  box-shadow:0 0 0 3px #155EEF18;
+  box-shadow:0 0 0 3px #0f766e18;
 }
 
 textarea.input{
@@ -1195,9 +1198,136 @@ textarea.input{
     transition:none !important;
   }
 }
+
+/* =========================================================
+   V3 PREMIUM THEME LAYER (visual only, no layout or JS changes)
+   Button colours come from each variant's own class (primary, success,
+   danger, light, feature-btn, unfeature-btn). The generic .btn only
+   adds shape, spacing and depth, so no variant loses its colours.
+========================================================= */
+body{
+  background:
+    radial-gradient(1200px 500px at 110% -10%, rgba(21,94,239,.07), transparent 60%),
+    radial-gradient(900px 400px at -10% 110%, rgba(18,183,106,.05), transparent 60%),
+    var(--bg);
+}
+
+.nav button{
+  border-radius:10px;
+  transition:background .15s ease, color .15s ease, transform .15s ease;
+}
+.nav button:hover{
+  transform:translateX(2px);
+}
+
+.card{
+  border-radius:16px;
+  border:1px solid var(--line);
+  box-shadow:0 1px 2px rgba(16,24,40,.04), 0 8px 24px -12px rgba(16,24,40,.10);
+}
+
+.btn{
+  border-radius:10px;
+  padding:9px 14px;
+  font-weight:700;
+  letter-spacing:.01em;
+  box-shadow:0 1px 2px rgba(16,24,40,.08);
+  transition:transform .15s ease, box-shadow .15s ease, filter .15s ease;
+  cursor:pointer;
+}
+.btn:hover{
+  transform:translateY(-1px);
+  box-shadow:0 6px 14px -6px rgba(16,24,40,.25);
+  filter:brightness(1.03);
+}
+.btn:active{
+  transform:translateY(0);
+}
+.btn.small{
+  padding:7px 12px;
+  font-size:12px;
+  border-radius:8px;
+}
+
+/* Gradients only on the solid variants (text stays white) */
+.btn.primary{
+  background:linear-gradient(180deg, #2F6BFF 0%, var(--primary) 100%);
+  color:#fff;
+  box-shadow:0 2px 6px rgba(21,94,239,.30);
+}
+.btn.primary:hover{
+  box-shadow:0 8px 18px -6px rgba(21,94,239,.55);
+}
+.btn.success{
+  background:linear-gradient(180deg, #2ED07F 0%, var(--green) 100%);
+  color:#fff;
+  box-shadow:0 2px 6px rgba(18,183,106,.28);
+}
+.btn.danger{
+  background:linear-gradient(180deg, #F36A5E 0%, var(--red) 100%);
+  color:#fff;
+  box-shadow:0 2px 6px rgba(217,45,32,.26);
+}
+.btn.danger:hover{
+  box-shadow:0 8px 18px -6px rgba(217,45,32,.5);
+}
+
+/* Soft variants keep their own light colours, only the shape is refined */
+.btn.light{
+  border:1px solid var(--line);
+  color:#344054;
+}
+.btn.feature-btn{
+  border:1px solid #F9DBAF;
+}
+.btn.unfeature-btn{
+  border:1px solid #D9C8FA;
+}
+
+.input,
+input,
+select,
+textarea{
+  border-radius:10px;
+  transition:border-color .15s ease, box-shadow .15s ease;
+}
+.input:focus,
+input:focus,
+select:focus,
+textarea:focus{
+  border-color:var(--primary);
+  box-shadow:0 0 0 4px rgba(21,94,239,.12);
+  outline:none;
+}
+
+.tablewrap{
+  border-radius:14px;
+  border:1px solid var(--line);
+  overflow:auto;
+  -webkit-overflow-scrolling:touch;
+}
+.table th{
+  font-size:12px;
+  text-transform:uppercase;
+  letter-spacing:.06em;
+  color:var(--muted);
+  background:var(--surface-2);
+}
+
+.badge{
+  border-radius:999px;
+  font-weight:600;
+  padding:4px 10px;
+}
+
+@media (prefers-reduced-motion: reduce){
+  .nav button, .btn{ transition:none !important; }
+}
 </style>
 <script src="offline-banner.js"></script>
+<script src="cdn-config.js"></script>
 <script src="perf.js"></script>
+<link rel="stylesheet" href="admin-theme.css">
 </head>
 
 <body>
@@ -1237,7 +1367,7 @@ textarea.input{
 
     <button data-go="users">👥 Users</button>
     <button data-go="locations">📍 Locations</button>
-    <button id="cityAdminNav" data-go="cityadmins">🛡 City Admins</button>
+    <button id="cityAdminNav" data-go="cityadmins">🛡 City Admin Assignment</button>
     <button id="reportsNav" data-go="reports">📊 Reports</button>
 
     <button onclick="location.href='agents-leads.html'">🤝 Agents &amp; Leads</button>
@@ -1247,6 +1377,11 @@ textarea.input{
     <button onclick="location.href='payments.html'">💳 Payments</button>
 
     <button onclick="location.href='investor-dashboard.html'">📈 Investor Overview</button>
+
+    <button id="brokerAssignNav" onclick="location.href='broker-city-assignment.html'">🏢 Broker City Assignment</button>
+<button id="revenueAssignNav" onclick="location.href='revenue-staff-city-assignment.html'">💰 Revenue Staff City Assignment</button>
+
+    <button id="revenueNav" onclick="location.href='revenue-dashboard.html'">💰 Revenue Reports</button>
 
     <div class="label">ACCOUNT</div>
 
@@ -2026,6 +2161,7 @@ textarea.input{
         <button class="btn light" id="repCopyBtn" type="button">Copy</button>
       </div>
       <pre id="repOut" style="white-space:pre-wrap;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;line-height:1.55;margin:12px 0 0;overflow-x:auto">Choose a date and press Load report.</pre>
+      <div id="repAdmins"></div>
     </div>
   </div>
 
@@ -3213,12 +3349,14 @@ async function loadAll(){
       (profile.full_name || 'A')
         .slice(0,1)
         .toUpperCase();
+    if(window.eedbAdminAvatar) window.eedbAdminAvatar(profile, me);
 
 
     /* CITY ADMIN VISIBILITY */
 
     if(profile.role !== 'super_admin'){
 
+      ['brokerAssignNav','revenueAssignNav','revenueNav'].forEach(function(i){ var e=document.getElementById(i); if(e) e.classList.add('hidden'); });
       $('cityAdminNav').classList.add('hidden');
 
       $('reportsNav').classList.add('hidden');
@@ -3809,6 +3947,12 @@ function renderProperties(){
                   >
                     ✓ Approve
                   </button>
+                  <button
+                    class="btn feature-btn"
+                    onclick="approveProperty('${esc(p.id)}',true)"
+                  >
+                    ⭐ Approve + Feature
+                  </button>
 
                   <button
                     class="btn danger"
@@ -4181,27 +4325,8 @@ async function uploadPropertyPhotos(propertyId){
       `${propertyId}/${Date.now()}_${i}_${crypto.randomUUID()}.${extension}`;
 
 
-    const upload =
-      await EEDB.client
-        .storage
-        .from('property-images')
-        .upload(
-          path,
-          file,
-          {
-            cacheControl:'31536000',
-            upsert:false,
-            contentType:file.type
-          }
-        );
-
-
-    if(upload.error){
-
-      throw upload.error;
-
-    }
-
+    /* main photo (<=120 KB) + 50 KB thumbnail next to it */
+    await EEDB.uploadPhoto('property-images', path, file);
 
     const insert =
       await EEDB.client
@@ -4228,7 +4353,7 @@ async function uploadPropertyPhotos(propertyId){
       await EEDB.client
         .storage
         .from('property-images')
-        .remove([path]);
+        .remove([path, EEDB.thumbPath(path)]);
 
       throw insert.error;
 
@@ -4550,7 +4675,7 @@ async function reloadProperties(){
    APPROVE PROPERTY
 ========================================================= */
 
-async function approveProperty(id){
+async function approveProperty(id, feature){
 
   const property =
     properties.find(
@@ -4589,10 +4714,9 @@ async function approveProperty(id){
   const result =
     await EEDB.client
       .from('properties')
-      .update({
-
+            .update({
         status:'published',
-
+        ...(feature?{is_featured:true,featured_until:null}:{}),
         reviewed_by:
           me.id,
 
@@ -4797,8 +4921,9 @@ function storagePathFromUrl(url, bucket){
   return decodeURIComponent(String(url).slice(i + marker.length).split('?')[0]);
 }
 async function removeStorageFiles(bucket, paths){
-  const list = (paths||[]).filter(Boolean);
-  if(!list.length) return;
+  const base = (paths||[]).filter(Boolean);
+  if(!base.length) return;
+  const list = base.concat(base.map(EEDB.thumbPath));
   const r = await EEDB.client.storage.from(bucket).remove(list);
   if(r.error) console.warn('storage remove failed', bucket, r.error);
 }
@@ -5158,6 +5283,7 @@ async function viewProperty(id){
             >
               ✓ Approve
             </button>
+            <button class="btn feature-btn" onclick="closeModal('detailModal');approveProperty('${esc(property.id)}',true)">⭐ Approve + Feature</button>
 
             <button
               class="btn danger"
@@ -5384,6 +5510,12 @@ function renderJobs(){
                 >
                   ✓ Publish
                 </button>
+                <button
+                  class="btn feature-btn"
+                  onclick="approveJob('${esc(j.id)}',true)"
+                >
+                  ⭐ Publish + Feature
+                </button>
 
                 <button
                   class="btn danger"
@@ -5396,6 +5528,7 @@ function renderJobs(){
               ''
             }
 
+            ${j.status === 'published' ? featBtn('jobs', esc(j.id), j.is_featured, 'reloadJobs', false) : ''}
             <button
               class="btn danger"
               onclick="deleteJob('${esc(j.id)}')"
@@ -5755,7 +5888,28 @@ function viewJob(id){
    APPROVE JOB
 ========================================================= */
 
-async function approveJob(id){
+async function toggleListingFeatured(table,id,featured,reloadFn){
+  const result = await EEDB.client
+    .from(table)
+    .update({
+      is_featured:featured,
+      featured_until:null,
+      updated_at:new Date().toISOString()
+    })
+    .eq('id',id);
+  if(result.error){
+    toast(result.error.message,'error');
+    return;
+  }
+  toast(featured ? 'Featured on the home page.' : 'Removed from featured.','success');
+  if(typeof reloadFn === 'function') await reloadFn();
+}
+function featBtn(table,id,on,reloadName,small){
+  return on
+    ? `<button class="btn ${small?'small ':''}unfeature-btn" onclick="toggleListingFeatured('${table}','${id}',false,${reloadName})">★ Unfeature</button>`
+    : `<button class="btn ${small?'small ':''}feature-btn" onclick="toggleListingFeatured('${table}','${id}',true,${reloadName})">☆ Feature</button>`;
+}
+async function approveJob(id, feature){
 
   const result =
     await EEDB.client
@@ -5763,6 +5917,7 @@ async function approveJob(id){
       .update({
 
         status:'published',
+      ...(feature?{is_featured:true,featured_until:null}:{}),
 
         updated_at:
           new Date().toISOString()
@@ -5999,12 +6154,30 @@ function renderMarketplaceAdmin(){
           </button>
 
           ${
+            item.status === 'published'
+            ? `
+              <button class="btn small" onclick="markListingSoldRentedAdmin('marketplace_items', '${item.id}', 'sold', loadMarketplaceAdmin)">
+                Mark Sold
+              </button>
+
+              <button class="btn small" onclick="markListingSoldRentedAdmin('marketplace_items', '${item.id}', 'rented', loadMarketplaceAdmin)">
+                Mark Rented
+              </button>
+            `
+            : ''
+          }
+
+          ${
             item.status === 'pending_review' ||
             item.status === 'approved'
             ? `
               <button class="btn small"
                 onclick="approveMarketplaceAdmin('${item.id}')">
                 Approve
+              </button>
+              <button class="btn small feature-btn"
+                onclick="approveMarketplaceAdmin('${item.id}',true)">
+                ⭐ Approve + Feature
               </button>
 
               <button class="btn small danger"
@@ -6015,6 +6188,7 @@ function renderMarketplaceAdmin(){
             : ''
           }
 
+          ${item.status === 'published' ? featBtn('marketplace_items', item.id, item.is_featured, 'loadMarketplaceAdmin', true) : ''}
           <button class="btn small danger"
             onclick="deleteMarketplaceAdmin('${item.id}')">
             Delete
@@ -6118,7 +6292,21 @@ function viewMarketplaceAdmin(id){
    (eedb_log_status_change), so the dashboard no longer inserts it. */
 async function recordPostStatusHistory(){ return; }
 
-async function approveMarketplaceAdmin(id){
+/* Admin / city admin: mark a published marketplace item or car as sold or rented.
+   Published items disappear from the public home page (home queries use status = 'published'). */
+async function markListingSoldRentedAdmin(table, id, status, reloadFn){
+  const label = status === 'sold' ? 'SOLD' : 'RENTED';
+  if(!confirm('Mark this listing as ' + label + '? It will be removed from the public home page.')) return;
+  const result = await EEDB.client
+    .from(table)
+    .update({ status: status, updated_at: new Date().toISOString() })
+    .eq('id', id);
+  if(result.error){ toast(result.error.message, 'error'); return; }
+  toast('Listing marked as ' + status + '.', 'success');
+  await reloadFn();
+}
+
+async function approveMarketplaceAdmin(id, feature){
 
   if(!confirm('Publish this marketplace item?')) return;
 
@@ -6129,6 +6317,7 @@ async function approveMarketplaceAdmin(id){
     .from('marketplace_items')
     .update({
       status:'published',
+      ...(feature?{is_featured:true,featured_until:null}:{}),
       updated_at:new Date().toISOString()
     })
     .eq('id',id);
@@ -6309,12 +6498,30 @@ function renderCarsAdmin(){
           </button>
 
           ${
+            car.status === 'published'
+            ? `
+              <button class="btn small" onclick="markListingSoldRentedAdmin('cars', '${car.id}', 'sold', loadCarsAdmin)">
+                Mark Sold
+              </button>
+
+              <button class="btn small" onclick="markListingSoldRentedAdmin('cars', '${car.id}', 'rented', loadCarsAdmin)">
+                Mark Rented
+              </button>
+            `
+            : ''
+          }
+
+          ${
             car.status === 'pending_review' ||
             car.status === 'approved'
             ? `
               <button class="btn small"
                 onclick="approveCarAdmin('${car.id}')">
                 Approve
+              </button>
+              <button class="btn small feature-btn"
+                onclick="approveCarAdmin('${car.id}',true)">
+                ⭐ Approve + Feature
               </button>
 
               <button class="btn small danger"
@@ -6325,6 +6532,7 @@ function renderCarsAdmin(){
             : ''
           }
 
+          ${car.status === 'published' ? featBtn('cars', car.id, car.is_featured, 'loadCarsAdmin', true) : ''}
           <button class="btn small danger"
             onclick="deleteCarAdmin('${car.id}')">
             Delete
@@ -6453,7 +6661,7 @@ function viewCarAdmin(id){
   );
 }
 
-async function approveCarAdmin(id){
+async function approveCarAdmin(id, feature){
 
   if(!confirm('Publish this car?')) return;
 
@@ -6464,6 +6672,7 @@ async function approveCarAdmin(id){
     .from('cars')
     .update({
       status:'published',
+      ...(feature?{is_featured:true,featured_until:null}:{}),
       updated_at:new Date().toISOString()
     })
     .eq('id',id);
@@ -7314,6 +7523,7 @@ async function loadReport(){
     reportRows = (res.data || []).map(r => ({...r, city_id: r.city_id || ''}));
     reportRows.sort((a,b) => (repNew(b)+repDone(b)) - (repNew(a)+repDone(a)) || String(a.city_name).localeCompare(String(b.city_name)));
     renderReport();
+    if(window.eedbCityAdminReport) window.eedbCityAdminReport(EEDB.client, date, $('repAdmins'));
   }catch(error){
     console.error(error);
     toast(error.message || 'Unable to load report', 'error');

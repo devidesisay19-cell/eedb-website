@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<link rel="preconnect" href="https://ubkfrpkapqnlaiscrxim.supabase.co" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co https://easternethiopindigitalbroker.pages.dev https://easternethiopiandigitalbroker.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://easternethiopindigitalbroker.pages.dev https://easternethiopiandigitalbroker.com; font-src 'self' data:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Broker City Assignment | Eastern Ethiopia Digital Broker</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,Helvetica,sans-serif;background:#f5f7fb;color:#172033}
+header{background:#0f766e;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:10}
+header button{border:0;background:#fff3;color:#fff;padding:8px 12px;border-radius:10px;font-weight:700;cursor:pointer}
+main{width:min(960px,94%);margin:16px auto 60px}
+.card{background:#fff;border-radius:14px;padding:14px;margin-bottom:14px;box-shadow:0 4px 14px #1018280d}
+h2{font-size:17px;margin-bottom:10px}
+select,input{width:100%;padding:11px;border:1px solid #d0d5dd;border-radius:10px;font-size:15px;margin-bottom:8px}
+button.b{border:0;background:#0f766e;color:#fff;font-weight:700;padding:10px 14px;border-radius:10px;cursor:pointer}
+button.r{background:#b42318}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #eef2f6}
+.row:last-child{border-bottom:0}
+.muted{color:#667085;font-size:13px}
+.empty{text-align:center;color:#667085;padding:24px 8px}
+.actions{display:flex;gap:6px;align-items:center}
+.actions select{width:auto;min-width:115px;margin:0;padding:8px}
+@media(max-width:600px){.row{align-items:flex-start;flex-direction:column}.actions{width:100%}.actions select{flex:1}}
+</style>
+<script src="offline-banner.js"></script>
+<script src="cdn-config.js"></script>
+<script src="perf.js"></script>
+</head>
+<body>
+<header><b>🏢 Broker City Assignment</b><button onclick="location.href='admin-dashboard.html'">← Dashboard</button></header>
+<main id="app"><div class="empty">Loading…</div></main>
+<script>
+const CONFIG = {"assignTitle": "Assign a new Broker", "listTitle": "Assigned Brokers", "listRpc": "eedb_list_brokers", "assignRpc": "eedb_assign_broker", "removeRpc": "eedb_remove_broker", "assignButton": "Make Broker", "itemName": "Broker", "showAgents": true, "removeMessage": "Remove this broker? Their agents become normal users. Published posts stay."};
+const client = window.supabase.createClient(
+ "https://ubkfrpkapqnlaiscrxim.supabase.co",
+ "sb_publishable_5EokG_AyxU4BvcMiq1zyqg_B-NIMoeE"
+);
+const $=id=>document.getElementById(id);
+const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let cities=[],records=[],city='',found=[];
+
+function gate(m){
+ $('app').innerHTML='<div class="card empty">'+esc(m)+'<br><br><a href="index.html">Go to login</a></div>';
+}
+async function init(){
+ const user=await eedbUser(client);
+ if(!user)return gate('Please log in as Super Admin.');
+ const {data:p,error:pe}=await client.from('profiles').select('role').eq('id',user.id).maybeSingle();
+ if(pe||!p||String(p.role).toLowerCase()!=='super_admin')
+  return gate('Only Super Admin can manage these assignments.');
+ const {data:l,error:le}=await client.from('locations').select('id,name').eq('type','city').eq('is_active',true).order('name');
+ if(le)return gate(le.message);
+ cities=l||[];
+ if(!cities.length)return gate('No active cities found.');
+ city=cities[0].id;
+ await load();
+}
+async function load(){
+ const {data,error}=await client.rpc(CONFIG.listRpc);
+ if(error)return gate(error.message+' (check database/21_broker_system.sql)');
+ records=data||[];
+ render();
+}
+function cityOptions(selected){
+ return cities.map(c=>'<option value="'+esc(c.id)+'"'+(c.id===selected?' selected':'')+'>'+esc(c.name)+'</option>').join('');
+}
+function render(){
+ $('app').innerHTML=
+ '<div class="card"><h2>'+CONFIG.assignTitle+'</h2>'+
+ '<div class="muted" style="margin-bottom:8px">1. Choose a city. 2. Search a registered user by name or phone. 3. Assign.</div>'+
+ '<select id="citySel" onchange="city=this.value">'+cityOptions(city)+'</select>'+
+ '<input id="srch" placeholder="Search registered user by phone or name">'+
+ '<button class="b" onclick="searchUser()">Search</button>'+
+ '<div id="found">'+foundHtml()+'</div></div>'+
+ '<div class="card"><h2>'+CONFIG.listTitle+' ('+records.length+')</h2>'+
+ (records.length?records.map(b=>
+  '<div class="row"><div><b>'+esc(b.full_name)+'</b>'+
+  '<div class="muted">'+esc(b.phone||'')+' · '+esc(b.city_name||'no city')+
+  (CONFIG.showAgents?' · '+esc(b.agents||0)+' agents':'')+'</div></div>'+
+  '<div class="actions"><select aria-label="Change assigned city" onchange="moveUser(\''+esc(b.id)+'\',this.value)">'+cityOptions(b.city_id)+'</select>'+
+  '<button class="b r" onclick="removeUser(\''+esc(b.id)+'\')">Remove</button></div></div>'
+ ).join(''):'<div class="empty">No '+CONFIG.itemName+' assigned yet.</div>')+
+ '</div>';
+}
+function foundHtml(){
+ return found.map(u=>
+  '<div class="row"><div><b>'+esc(u.full_name)+'</b>'+
+  '<div class="muted">'+esc(u.phone||'')+' · '+esc(u.role||'')+'</div></div>'+
+  '<button class="b" onclick="assignUser(\''+esc(u.id)+'\')">'+CONFIG.assignButton+'</button></div>'
+ ).join('');
+}
+async function searchUser(){
+ const q=$('srch').value.trim().replace(/[%,]/g,'');
+ if(q.length<3){$('found').innerHTML='<div class="muted">Type at least 3 characters.</div>';return;}
+ const {data,error}=await client.rpc('eedb_find_user_for_broker',{q});
+ if(error){$('found').innerHTML='<div class="muted">'+esc(error.message)+'</div>';return;}
+ found=data||[];
+ $('found').innerHTML=found.length?foundHtml():'<div class="muted">No registered user found.</div>';
+}
+async function assignUser(id){
+ if(!city)return alert('Please select a city.');
+ const {error}=await client.rpc(CONFIG.assignRpc,{target:id,city});
+ if(error)return alert(error.message);
+ found=[];
+ alert(CONFIG.itemName+' assigned successfully.');
+ await load();
+}
+async function moveUser(id,newCity){
+ if(!newCity)return;
+ const {error}=await client.rpc(CONFIG.assignRpc,{target:id,city:newCity});
+ if(error){alert(error.message);return load();}
+ alert('Assigned city updated.');
+ await load();
+}
+async function removeUser(id){
+ if(!confirm(CONFIG.removeMessage))return;
+ const {error}=await client.rpc(CONFIG.removeRpc,{target:id});
+ if(error)return alert(error.message);
+ alert(CONFIG.itemName+' assignment removed.');
+ await load();
+}
+window.eedbClient=client;
+eedbWatchdog('app',20000);
+init().catch(e=>gate((e&&e.message)||'Could not load. Check your connection.'));
+</script>
+<script src="notify.js"></script>
+<script src="site-config.js"></script>
+<script src="account.js"></script>
+</body>
+</html>

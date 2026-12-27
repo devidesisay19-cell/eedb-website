@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<link rel="preconnect" href="https://ubkfrpkapqnlaiscrxim.supabase.co" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co https://easternethiopindigitalbroker.pages.dev https://easternethiopiandigitalbroker.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://easternethiopindigitalbroker.pages.dev https://easternethiopiandigitalbroker.com; font-src 'self' data:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Brokers & Revenue staff | Eastern Ethiopia Digital Broker</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,Helvetica,sans-serif;background:#f5f7fb;color:#172033}
+header{background:#0f766e;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:10}
+header button{border:0;background:#fff3;color:#fff;padding:8px 12px;border-radius:10px;font-weight:700;cursor:pointer}
+main{width:min(960px,94%);margin:16px auto 60px}
+.card{background:#fff;border-radius:14px;padding:14px;margin-bottom:14px;box-shadow:0 4px 14px #1018280d}
+h2{font-size:17px;margin-bottom:10px}
+select,input{width:100%;padding:11px;border:1px solid #d0d5dd;border-radius:10px;font-size:15px;margin-bottom:8px}
+button.b{border:0;background:#0f766e;color:#fff;font-weight:700;padding:10px 14px;border-radius:10px;cursor:pointer}
+button.r{background:#b42318}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #eef2f6}
+.row:last-child{border-bottom:0}.muted{color:#667085;font-size:13px}
+.empty{text-align:center;color:#667085;padding:24px 8px}
+</style>
+<script src="offline-banner.js"></script>
+<script src="cdn-config.js"></script>
+<script src="perf.js"></script>
+</head>
+<body>
+<header><b>🏢 Brokers &amp; Revenue staff</b><button onclick="location.href='admin-dashboard.html'">← Dashboard</button></header>
+<main id="app"><div class="empty">Loading…</div></main>
+<script>
+const client = window.supabase.createClient("https://ubkfrpkapqnlaiscrxim.supabase.co","sb_publishable_5EokG_AyxU4BvcMiq1zyqg_B-NIMoeE");
+const $=id=>document.getElementById(id);
+const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let cities=[],brokers=[],city='',found=[],revs=[],rcity='',rfound=[];
+function gate(m){ $('app').innerHTML='<div class="card empty">'+esc(m)+'<br><br><a href="index.html">Go to login</a></div>'; }
+async function init(){
+  const user=await eedbUser(client);
+  if(!user) return gate('Please log in as Super Admin.');
+  const {data:p}=await client.from('profiles').select('role').eq('id',user.id).maybeSingle();
+  if(!p||String(p.role).toLowerCase()!=='super_admin') return gate('Only Super Admin can manage brokers.');
+  const {data:l}=await client.from('locations').select('id,name').eq('type','city').eq('is_active',true).order('name');
+  cities=l||[]; city=cities.length?cities[0].id:''; rcity=city; await load();
+}
+async function load(){
+  const {data,error}=await client.rpc('eedb_list_brokers');
+  if(error) return gate(error.message+' (run database/21_broker_system.sql first)');
+  brokers=data||[];
+  const rr=await client.rpc('eedb_list_revenue'); revs=rr.data||[]; render();
+}
+function render(){
+  const copt=cities.map(c=>'<option value="'+c.id+'"'+(c.id===city?' selected':'')+'>'+esc(c.name)+'</option>').join('');
+  $('app').innerHTML=
+  '<div class="card"><h2>Assign a new broker</h2><div class="muted" style="margin-bottom:8px">1. Choose the city &nbsp; 2. Search the registered user &nbsp; 3. Tap Make broker</div>'+
+  '<select id="citySel" onchange="city=this.value">'+copt+'</select>'+
+  '<input id="srch" placeholder="Search registered user by phone or name"><button class="b" onclick="search()">Search</button><div id="found">'+foundHtml()+'</div></div>'+
+  '<div class="card"><h2>Brokers ('+brokers.length+')</h2>'+(brokers.length?brokers.map(b=>
+    '<div class="row"><div><b>'+esc(b.full_name)+'</b><div class="muted">'+esc(b.phone||'')+' · '+esc(b.city_name||'no city')+' · '+b.agents+' agents</div></div>'+
+    '<div style="display:flex;gap:6px"><select style="width:auto;margin:0;padding:8px" onchange="move(\''+b.id+'\',this.value)">'+cities.map(c=>'<option value="'+c.id+'"'+(c.id===b.city_id?' selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select><button class="b r" onclick="rm(\''+b.id+'\')">Remove</button></div></div>').join(''):'<div class="empty">No broker assigned yet.</div>')+'</div>'+
+  '<div class="card"><h2>Assign revenue office staff</h2><div class="muted" style="margin-bottom:8px">Revenue staff see the sold / rented / completed deals of the brokers of their city only.</div>'+
+  '<select onchange="rcity=this.value">'+cities.map(c=>'<option value="'+c.id+'"'+(c.id===rcity?' selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select>'+
+  '<input id="rsrch" placeholder="Search registered user by phone or name"><button class="b" onclick="rsearch()">Search</button><div id="rfound">'+rfoundHtml()+'</div></div>'+
+  '<div class="card"><h2>Revenue staff ('+revs.length+')</h2>'+(revs.length?revs.map(b=>
+    '<div class="row"><div><b>'+esc(b.full_name)+'</b><div class="muted">'+esc(b.phone||'')+' · '+esc(b.city_name||'no city')+'</div></div>'+
+    '<div style="display:flex;gap:6px"><select style="width:auto;margin:0;padding:8px" onchange="rmove(\''+b.id+'\',this.value)">'+cities.map(c=>'<option value="'+c.id+'"'+(c.id===b.city_id?' selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select><button class="b r" onclick="rrm(\''+b.id+'\')">Remove</button></div></div>').join(''):'<div class="empty">No revenue staff assigned yet.</div>')+'</div>';
+}
+function rfoundHtml(){return rfound.map(u=>'<div class="row"><div><b>'+esc(u.full_name)+'</b><div class="muted">'+esc(u.phone||'')+' · '+esc(u.role)+'</div></div><button class="b" onclick="rassign(\''+u.id+'\')">Make revenue staff</button></div>').join('');}
+async function rsearch(){
+  const q=$('rsrch').value.trim().replace(/[%,]/g,''); if(q.length<3){$('rfound').innerHTML='<div class="muted">Type at least 3 characters.</div>';return;}
+  const {data,error}=await client.rpc('eedb_find_user_for_broker',{q});
+  if(error){$('rfound').innerHTML='<div class="muted">'+esc(error.message)+'</div>';return;}
+  rfound=data||[]; $('rfound').innerHTML=rfound.length?rfoundHtml():'<div class="muted">No registered user found.</div>';
+}
+async function rassign(id){ const {error}=await client.rpc('eedb_assign_revenue',{target:id,city:rcity}); if(error)return alert(error.message); rfound=[]; await load(); }
+async function rmove(id,c){ const {error}=await client.rpc('eedb_assign_revenue',{target:id,city:c}); if(error)alert(error.message); await load(); }
+async function rrm(id){ if(!confirm('Remove this revenue staff member?'))return; const {error}=await client.rpc('eedb_remove_revenue',{target:id}); if(error)return alert(error.message); await load(); }
+function foundHtml(){return found.map(u=>'<div class="row"><div><b>'+esc(u.full_name)+'</b><div class="muted">'+esc(u.phone||'')+' · '+esc(u.role)+'</div></div><button class="b" onclick="assign(\''+u.id+'\')">Make broker</button></div>').join('');}
+async function search(){
+  const q=$('srch').value.trim().replace(/[%,]/g,''); if(q.length<3){$('found').innerHTML='<div class="muted">Type at least 3 characters.</div>';return;}
+  const {data,error}=await client.rpc('eedb_find_user_for_broker',{q});
+  if(error){$('found').innerHTML='<div class="muted">'+esc(error.message)+'</div>';return;}
+  found=data||[]; $('found').innerHTML=found.length?foundHtml():'<div class="muted">No registered user found.</div>';
+}
+async function assign(id){ const {error}=await client.rpc('eedb_assign_broker',{target:id,city}); if(error)return alert(error.message); found=[]; await load(); }
+async function move(id,c){ const {error}=await client.rpc('eedb_assign_broker',{target:id,city:c}); if(error)alert(error.message); await load(); }
+async function rm(id){ if(!confirm('Remove this broker? Their agents become normal users. Published posts stay.'))return; const {error}=await client.rpc('eedb_remove_broker',{target:id}); if(error)return alert(error.message); await load(); }
+window.eedbClient = client;
+eedbWatchdog('app', 20000);
+init().catch(function(e){ gate((e&&e.message)||'Could not load. Check your connection.'); });
+</script>
+<script src="notify.js"></script>
+<script src="site-config.js"></script>
+<script src="account.js"></script>
+</body>
+</html>

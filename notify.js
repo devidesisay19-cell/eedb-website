@@ -29,11 +29,11 @@
     w.id = 'eedbNotifWrap';
     w.innerHTML =
       '<style>#eedbNotifWrap{position:fixed;right:12px;bottom:14px;z-index:9500;display:flex;flex-direction:column;gap:10px;align-items:flex-end;font-family:Arial,sans-serif}' +
-      '#eedbNotifWrap .fab{position:relative;width:48px;height:48px;border:0;border-radius:50%;background:#0d47a1;color:#fff;font-size:21px;box-shadow:0 6px 18px rgba(0,0,0,.28);cursor:pointer;text-decoration:none;display:flex;align-items:center;justify-content:center}' +
+      '#eedbNotifWrap .fab{position:relative;width:48px;height:48px;border:0;border-radius:50%;background:#0f766e;color:#fff;font-size:21px;box-shadow:0 6px 18px rgba(0,0,0,.28);cursor:pointer;text-decoration:none;display:flex;align-items:center;justify-content:center}' +
       '#eedbNotifBadge{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;border-radius:10px;background:#d92d20;color:#fff;font:700 12px Arial;display:none;align-items:center;justify-content:center;padding:0 5px}' +
       '#eedbNotifPanel{position:fixed;left:0;right:0;bottom:0;max-height:70vh;overflow:auto;background:#fff;color:#172033;border-radius:18px 18px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.25);padding:14px;display:none;z-index:9600}' +
       '#eedbNotifPanel .it{padding:11px 4px;border-bottom:1px solid #eef2f6;cursor:pointer}#eedbNotifPanel .it.un b:before{content:"\\25CF ";color:#d92d20}' +
-      '#eedbNotifPanel small{color:#667085;display:block;margin-top:2px}#eedbToast{position:fixed;left:12px;right:12px;top:12px;z-index:99998;background:#0d47a1;color:#fff;padding:12px 14px;border-radius:12px;font:600 14px Arial;display:none;box-shadow:0 6px 18px rgba(0,0,0,.3)}</style>' +
+      '#eedbNotifPanel small{color:#667085;display:block;margin-top:2px}#eedbToast{position:fixed;left:12px;right:12px;top:12px;z-index:99998;background:#0f766e;color:#fff;padding:12px 14px;border-radius:12px;font:600 14px Arial;display:none;box-shadow:0 6px 18px rgba(0,0,0,.3)}</style>' +
       '<a class="fab" id="eedbChatBtn" href="chat.html" title="Messages">\uD83D\uDCAC</a>' +
       '<button class="fab" id="eedbBell" type="button" title="Notifications">\uD83D\uDD14<span id="eedbNotifBadge">0</span></button>';
     document.body.appendChild(w);

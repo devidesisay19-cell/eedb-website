@@ -2,8 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co https://easternethiopindigitalbroker.pages.dev https://easternethiopiandigitalbroker.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://easternethiopindigitalbroker.pages.dev https://easternethiopiandigitalbroker.com; font-src 'self' data:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Messages | Eastern Ethiopia Digital Broker</title>
+<script src="cdn-config.js"></script>
 <script src="perf.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0"></script>
 <style>
@@ -41,7 +43,7 @@ const client = window.supabase.createClient("https://ubkfrpkapqnlaiscrxim.supaba
 const $=id=>document.getElementById(id);
 const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let me=null, role='', threads=[], cities=[], thread=null, msgs=[], channel=null, poll=null;
-const HOME={super_admin:'admin-dashboard.html',admin:'admin-dashboard.html',city_admin:'admin-dashboard.html',agent:'agent-dashboard.html',owner:'owner-dashboard.html',renter:'renter-dashboard.html',job_seeker:'job-seeker-dashboard.html',employer:'employer-job-dashboard.html',investor:'investor-dashboard.html'};
+const HOME={super_admin:'admin-dashboard.html',admin:'admin-dashboard.html',city_admin:'admin-dashboard.html',agent:'agent-dashboard.html',broker:'broker-dashboard.html',revenue:'revenue-dashboard.html',owner:'owner-dashboard.html',renter:'renter-dashboard.html',job_seeker:'job-seeker-dashboard.html',employer:'employer-job-dashboard.html',investor:'investor-dashboard.html'};
 const isStaff=()=>['super_admin','admin','city_admin','agent'].includes(role);
 function gate(m){$('app').innerHTML='<div class="card empty">'+esc(m)+'<br><br><a href="index.html">Go to login</a></div>';}
 async function init(){

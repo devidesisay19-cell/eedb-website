@@ -4,6 +4,7 @@
 <link rel="preconnect" href="https://ubkfrpkapqnlaiscrxim.supabase.co" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co https://easternethiopindigitalbroker.pages.dev https://easternethiopiandigitalbroker.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://easternethiopindigitalbroker.pages.dev https://easternethiopiandigitalbroker.com; font-src 'self' data:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Agent Dashboard | Eastern Ethiopia Digital Broker</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0"></script>
@@ -32,6 +33,7 @@ select,textarea{width:100%;padding:10px;border:1px solid #d0d5dd;border-radius:1
 .login a{display:inline-block;margin-top:12px;background:#0f766e;color:#fff;padding:12px 20px;border-radius:12px;text-decoration:none;font-weight:700}
 </style>
 <script src="offline-banner.js"></script>
+<script src="cdn-config.js"></script>
 <script src="perf.js"></script>
 </head>
 <body>
@@ -58,11 +60,12 @@ async function init(){
     if(!user) return gate('Please log in as an agent.');
     // profile and leads are requested at the same time
     const [pr,lr]=await eedbWithTimeout(Promise.all([
-      client.from('profiles').select('id,full_name,phone,role').eq('id',user.id).maybeSingle(),
+      client.from('profiles').select('id,full_name,phone,role,broker_id').eq('id',user.id).maybeSingle(),
       client.from('leads').select('*').order('created_at',{ascending:false}).limit(200)
     ]),15000);
     const p=pr.data;
     if(!p||String(p.role).toLowerCase()!=='agent') return gate('This account is not an agent account.');
+    if(p.broker_id){ location.replace('broker-dashboard.html'); return; }
     me=p;
     if(lr.error) return fail('Could not load leads: '+lr.error.message);
     leads=lr.data||[]; render();

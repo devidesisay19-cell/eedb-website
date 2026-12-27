@@ -16,7 +16,7 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
   function saved() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
   function save(id, name) { try { localStorage.setItem(KEY, JSON.stringify({ id: id, name: name })); } catch (e) {} }
-  function client() { try { return (typeof db !== 'undefined') ? db : null; } catch (e) { return null; } }
+  function client() { try { return window.eedbPublicDb || ((typeof db !== 'undefined') ? db : null); } catch (e) { return null; } }
 
   // ---- data: all active locations (paged, PostgREST returns max 1000 rows per request) ----
   function fetchAll() {
@@ -25,6 +25,9 @@
     function next() {
       return c.from('locations').select('id,parent_id,name,type').eq('is_active', true).order('name').range(from, from + step - 1)
         .then(function (r) {
+          if (r.error && window.eedbPublicDb && typeof db !== 'undefined' && c === window.eedbPublicDb) {
+            return db.from('locations').select('id,parent_id,name,type').eq('is_active', true).order('name').range(from, from + step - 1);
+          }
           if (r.error) return null;
           rows = rows.concat(r.data || []);
           if (!r.data || r.data.length < step || from > 20000) return rows;

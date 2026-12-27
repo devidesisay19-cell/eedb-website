@@ -6,6 +6,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 
 <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co https://easternethiopindigitalbroker.pages.dev https://easternethiopiandigitalbroker.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://easternethiopindigitalbroker.pages.dev https://easternethiopiandigitalbroker.com; font-src 'self' data:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
 
 <meta
     name="viewport"
@@ -504,7 +505,9 @@ input[type="file"]{
 </style>
 
 <script src="offline-banner.js"></script>
+<script src="cdn-config.js"></script>
 <script src="perf.js"></script>
+<script src="nav-back.js"></script>
 </head>
 
 
@@ -865,6 +868,8 @@ const db =
         SUPABASE_URL,
         SUPABASE_KEY
     );
+const publicReadDb = window.eedbCreatePublicReadClient
+    ? window.eedbCreatePublicReadClient(SUPABASE_URL, SUPABASE_KEY) : null;
 
 
 /* =========================================================
@@ -1743,38 +1748,39 @@ function buildLocationText(job){
 
 async function loadJob(){
 
-    const {
-        data,
-        error
-    } =
-        await db
-            .from("jobs")
-            .select(`
-                id,
-                employer_id,
-                title,
-                description,
-                category,
-                job_type,
-                salary,
-                region_id,
-                zone_id,
-                city_id,
-                woreda_id,
-                area_id,
-                company_name,
-                contact_phone,
-                contact_email,
-                application_deadline,
-                status,
-                created_at,
-                updated_at
-            `)
-            .eq(
-                "id",
-                currentJobId
-            )
-            .maybeSingle();
+    let data = null, error = null;
+    // Public published job details use the Cloudflare custom-domain read gateway.
+    if (publicReadDb) {
+        const publicResult = await publicReadDb.from("jobs")
+            .select("id,title,description,category,job_type,salary,region_id,zone_id,city_id,woreda_id,area_id,company_name,contact_phone,contact_email,application_deadline,status,created_at,updated_at")
+            .eq("id", currentJobId).eq("status", "published").limit(1);
+        if (!publicResult.error && publicResult.data && publicResult.data.length) data = publicResult.data[0];
+        // If the custom-domain gateway is temporarily unavailable, retry this public-only read directly.
+        if (publicResult.error) {
+            const fallback = await db.from("jobs")
+                .select("id,title,description,category,job_type,salary,region_id,zone_id,city_id,woreda_id,area_id,company_name,contact_phone,contact_email,application_deadline,status,created_at,updated_at")
+                .eq("id", currentJobId).eq("status", "published").maybeSingle();
+            if (!fallback.error) data = fallback.data;
+        }
+    } else {
+        const fallback = await db.from("jobs")
+            .select("id,title,description,category,job_type,salary,region_id,zone_id,city_id,woreda_id,area_id,company_name,contact_phone,contact_email,application_deadline,status,created_at,updated_at")
+            .eq("id", currentJobId).eq("status", "published").maybeSingle();
+        if (!fallback.error) data = fallback.data;
+        else error = fallback.error;
+    }
+    // Authenticated owner/admin checks remain on Supabase and are never cached publicly.
+    if (currentUser) {
+        const privateResult = await db.from("jobs")
+            .select("id,employer_id,title,description,category,job_type,salary,region_id,zone_id,city_id,woreda_id,area_id,company_name,contact_phone,contact_email,application_deadline,status,created_at,updated_at")
+            .eq("id", currentJobId).maybeSingle();
+        if (privateResult.data) {
+            if (data) data.employer_id = privateResult.data.employer_id;
+            else data = privateResult.data;
+        }
+        error = privateResult.error;
+    }
+    if (!data && error) throw error;
 
 
     if(error){
@@ -1880,7 +1886,9 @@ function renderJob(){
         t("noDescription");
 
 
-    renderContacts();
+    // Speed/robustness: contacts load in the background — a slow contacts
+    // RPC must never delay or break the job detail itself.
+    Promise.resolve().then(function () { return renderContacts(); }).catch(function (e) { console.warn("Contacts unavailable.", e); });
 
     renderDeadline();
 }
@@ -2124,11 +2132,15 @@ async function renderContacts(){
 
     try{
         /* City admin + agents / brokers of this city + super admin (security-definer RPC: also works for visitors) */
-        const rpcResult =
-            await db.rpc(
-                "get_listing_contacts",
-                { p_city_id: cityId || null }
-            );
+        /* Broker posts: show only the broker and the agent who posted it */
+        let rpcResult = null;
+        try {
+            const pc = await (window.eedbContactRpc ? window.eedbContactRpc(db, "eedb_post_contacts", { p_kind: "job", p_id: currentJob.id }) : db.rpc("eedb_post_contacts", { p_kind: "job", p_id: currentJob.id })); // CDN shared cache first (detail view only)
+            if (!pc.error && Array.isArray(pc.data) && pc.data.length) rpcResult = pc;
+        } catch (e) { /* fall back to city contacts */ }
+        if (!rpcResult) rpcResult = cityId
+            ? await (window.eedbContactRpc ? window.eedbContactRpc(db, "get_listing_contacts", { p_city_id: cityId }) : db.rpc("get_listing_contacts", { p_city_id: cityId })) // CDN shared cache first; gateway rejects null city
+            : await db.rpc("get_listing_contacts", { p_city_id: cityId || null }); // no city known: keep previous direct behaviour
 
         if(rpcResult.error){
             throw rpcResult.error;
@@ -2136,10 +2148,11 @@ async function renderContacts(){
 
         const typeLabel = {
             city_admin: "City Admin",
-            agent: "Agent / Broker",
+            agent: "Agent",
+            broker: "Broker",
             super_admin: "Super Admin"
         };
-        const order = { city_admin: 1, agent: 2, super_admin: 3 };
+        const order = { broker: 0, city_admin: 1, agent: 2, super_admin: 3 };
 
         (rpcResult.data || [])
             .slice()
@@ -3670,48 +3683,42 @@ function clearApplicationMessage(){
 
 function goBack(){
 
+    /* 1) The user came from a page of this app (Jobs list, a dashboard ...): go back to exactly that page. */
+    if(
+        window.eedbCameFromApp &&
+        window.eedbCameFromApp()
+    ){
+
+        window.history.back();
+
+        return;
+    }
+
+
+    /* 2) Opened directly (shared link, notification): no real previous page.
+          Use replace so Back can never bounce between two pages. */
     const role =
         normalizeRole(
             currentProfile &&
             currentProfile.role
         );
 
+    let target =
+        "index.html?category=job";
 
-    if(
-        role === "job_seeker"
-    ){
-
-        window.location.href =
-            "job-seeker-dashboard.html";
-
-        return;
+    if( role === "job_seeker" ){
+        target = "job-seeker-dashboard.html";
+    }
+    else if( role === "owner" ){
+        target = "employer-job-dashboard.html";
+    }
+    else if( role === "admin" ){
+        target = "admin-dashboard.html";
     }
 
-
-    if(
-        role === "owner"
-    ){
-
-        window.location.href =
-            "employer-job-dashboard.html";
-
-        return;
-    }
-
-
-    if(
-        role === "admin"
-    ){
-
-        window.location.href =
-            "admin-dashboard.html";
-
-        return;
-    }
-
-
-    window.location.href =
-        "index.html";
+    window.location.replace(
+        target
+    );
 }
 
 

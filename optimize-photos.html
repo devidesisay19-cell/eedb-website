@@ -2,9 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co https://easternethiopindigitalbroker.pages.dev https://easternethiopiandigitalbroker.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://easternethiopindigitalbroker.pages.dev https://easternethiopiandigitalbroker.com; font-src 'self' data:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Optimize photos | Eastern Ethiopia Digital Broker</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0"></script>
+<script src="cdn-config.js"></script>
 <script src="perf.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -41,6 +43,8 @@ async function init(){
    '<button class="btn" id="scan">1. Scan photos</button><div id="scanOut" style="margin-top:12px"></div></div>'+
    '<div class="card" id="runCard" style="display:none"><h2>Optimize</h2><div class="bar"><div id="prog"></div></div><p id="progTxt"></p><button class="btn" id="run">2. Optimize big photos</button><div class="log" id="log"></div></div>';
   $('scan').onclick=scan; $('run').onclick=optimize;
+  $('app').insertAdjacentHTML('beforeend','<div class="card"><h2>Create 50 KB thumbnails for old photos</h2><p>Listings posted before version 7.4.7 have no thumbnail, so the home page downloads the full photo. This creates a thumbnail (480 px, 50 KB or less) next to every photo of property, used items and cars. Photos that already have one are skipped. Safe to run again.</p><div class="bar"><div id="tprog"></div></div><p id="tTxt"></p><button class="btn" id="thumbRun">3. Create missing thumbnails</button><div class="log" id="tlog"></div></div>');
+  $('thumbRun').onclick=makeThumbs;
 }
 async function scan(){
   $('scan').disabled=true; $('scanOut').textContent='Reading list...';
@@ -80,13 +84,63 @@ async function optimize(){
       if(up.error) throw up.error;
       const upd=await client.from('property_images').update({storage_path:newPath}).eq('id',r.id).select('id');
       if(upd.error||!upd.data||!upd.data.length){ await client.storage.from(BUCKET).remove([newPath]); throw new Error(upd.error?upd.error.message:'no permission to update'); }
-      await client.storage.from(BUCKET).remove([r.storage_path]);      // old big file is removed only now
+      await client.storage.from(BUCKET).remove([r.storage_path,thumbPath(r.storage_path)]);      // old big file (and its thumbnail, if any) is removed only now
       saved+=blob.size-small.size; ok++; log('ok '+mb(blob.size)+' -> '+mb(small.size));
     }catch(e){ fail++; log('FAILED '+r.id.slice(0,8)+': '+(e&&e.message||e)); }
     $('prog').style.width=Math.round(100*i/big.length)+'%'; $('progTxt').textContent=i+' / '+big.length+' - optimized '+ok+', failed '+fail+', saved '+mb(saved);
   }
   $('progTxt').textContent='Done. Optimized '+ok+', failed '+fail+', saved '+mb(saved)+'. Run the scan again to confirm.';
   running=false; $('run').disabled=false;
+}
+/* ---------- thumbnails for old photos (<= 50 KB, 480 px) ---------- */
+const THUMB_BYTES=50*1024;
+const thumbPath=p=>String(p).replace(/\.[^./]+$/,'')+'.thumb.jpg';
+const toJ=(c,q)=>new Promise(r=>c.toBlob(r,'image/jpeg',q));
+async function makeThumb(blob){
+  const im=await loadBitmap(blob), w=im.naturalWidth, h=im.naturalHeight;
+  let side=Math.min(480,Math.max(w,h)), best=null;
+  for(let round=0;round<6;round++){
+    const k=Math.min(1,side/Math.max(w,h)), c=document.createElement('canvas');
+    c.width=Math.max(1,Math.round(w*k)); c.height=Math.max(1,Math.round(h*k));
+    const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,c.width,c.height); x.imageSmoothingQuality='high'; x.drawImage(im,0,0,c.width,c.height);
+    const top=await toJ(c,0.85); if(top&&top.size<=THUMB_BYTES) return top;
+    const bot=await toJ(c,0.45);
+    if(bot&&bot.size<=THUMB_BYTES){ let fit=bot,lo=0.45,hi=0.85; for(let i=0;i<5;i++){ const mid=(lo+hi)/2, b=await toJ(c,mid); if(b&&b.size<=THUMB_BYTES){fit=b;lo=mid;}else hi=mid; } return fit; }
+    best=bot||top; if(side<=240) break; side=Math.max(240,Math.round(side*0.85));
+  }
+  return best;
+}
+const pathFromUrl=(u,b)=>{ const m='/object/public/'+b+'/', i=String(u||'').indexOf(m); return i<0?null:decodeURIComponent(String(u).slice(i+m.length).split('?')[0]); };
+const tlog=t=>{const l=$('tlog'); if(l){l.textContent+=t+'\n'; l.scrollTop=l.scrollHeight;}};
+async function pageAll(table,cols,filter){
+  let out=[],from=0; for(;;){ let q=client.from(table).select(cols).order('created_at',{ascending:true}).range(from,from+999); if(filter) q=filter(q);
+    const {data,error}=await q; if(error) throw error; out=out.concat(data||[]); if(!data||data.length<1000) break; from+=1000; } return out; }
+async function makeThumbs(){
+  if(running) return; running=true; $('thumbRun').disabled=true; $('tlog').textContent=''; $('tTxt').textContent='Reading list...';
+  try{
+    const jobs=[];
+    (await pageAll('property_images','storage_path')).forEach(r=>{ if(r.storage_path&&r.storage_path.indexOf('data:')!==0) jobs.push({bucket:'property-images',path:r.storage_path}); });
+    for(const [t,b] of [['marketplace_items','marketplace-images'],['cars','car-images']]){
+      (await pageAll(t,'photo_urls',q=>q.eq('status','published'))).forEach(r=>(r.photo_urls||[]).forEach(u=>{ const pth=pathFromUrl(u,b); if(pth) jobs.push({bucket:b,path:pth}); }));
+    }
+    let ok=0,skip=0,fail=0,saved=0,i=0;
+    for(const j of jobs){ i++;
+      try{
+        const tp=thumbPath(j.path), url=n=>client.storage.from(j.bucket).getPublicUrl(n).data.publicUrl;
+        const head=await eedbWithTimeout(fetch(url(tp),{method:'HEAD'}),15000);
+        if(head.ok){ skip++; }
+        else{
+          const old=await eedbWithTimeout(fetch(url(j.path)),30000); if(!old.ok) throw new Error('download '+old.status);
+          const th=await makeThumb(await old.blob()); if(!th) throw new Error('encode failed');
+          const up=await client.storage.from(j.bucket).upload(tp,th,{contentType:'image/jpeg',cacheControl:'31536000',upsert:false}); if(up.error) throw up.error;
+          ok++; saved+=th.size;
+        }
+      }catch(e){ fail++; tlog('FAILED '+j.path.slice(-28)+': '+(e&&e.message||e)); }
+      $('tprog').style.width=Math.round(100*i/jobs.length)+'%'; $('tTxt').textContent=i+' / '+jobs.length+' - created '+ok+', already had '+skip+', failed '+fail+' ('+mb(saved)+' added)';
+    }
+    $('tTxt').textContent='Done. Created '+ok+', already had '+skip+', failed '+fail+'.';
+  }catch(e){ $('tTxt').textContent=(e&&e.message)||'Could not read the list'; }
+  running=false; $('thumbRun').disabled=false;
 }
 eedbWatchdog('app',20000);
 init().catch(e=>{ $('app').innerHTML='<div class="card">'+(e&&e.message||'Could not load')+'</div>'; });

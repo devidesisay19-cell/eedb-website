@@ -6,6 +6,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 
 <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co https://easternethiopindigitalbroker.pages.dev https://easternethiopiandigitalbroker.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://easternethiopindigitalbroker.pages.dev https://easternethiopiandigitalbroker.com; font-src 'self' data:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
 
 <meta
     name="viewport"
@@ -21,9 +22,11 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0"></script>
 <script src="storage-patch.js"></script>
+<script src="cdn-config.js"></script>
 <script src="supabase.js"></script>
 
 <style>
+.feat-badge{display:inline-block;background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;font-size:11px;font-weight:800;padding:3px 10px;border-radius:999px;margin:0 0 6px;letter-spacing:.02em;box-shadow:0 3px 8px rgba(217,119,6,.28)}
 
 /* =========================================================
    RESET
@@ -1446,6 +1449,7 @@ footer {
 >
 
 <script src="offline-banner.js"></script>
+
 <script src="perf.js"></script>
 <script src="city-gate.js"></script>
 </head>
@@ -1833,12 +1837,7 @@ footer {
                     onchange="applyFilters()"
                 >
 
-                    <option
-                        value="all"
-                        data-i18n="all"
-                    >
-                        All
-                    </option>
+<option value="property" selected>Property</option>
 
                     <option
                         value="rent"
@@ -1982,7 +1981,7 @@ footer {
     </div>
 
 
-    <section id="jobsSection" class="home-jobs-section">
+    <section id="jobsSection" class="home-jobs-section" style="display:none">
         <div class="home-section-header">
             <div class="home-section-header-left">
                 <div class="home-section-icon home-section-icon-jobs">💼</div>
@@ -2004,7 +2003,7 @@ footer {
 
 
 
-    <section id="marketplaceSection" class="home-jobs-section">
+    <section id="marketplaceSection" class="home-jobs-section" style="display:none">
         <div class="home-section-header">
             <div class="home-section-header-left">
                 <div class="home-section-icon home-section-icon-marketplace">🛍️</div>
@@ -2023,7 +2022,7 @@ footer {
         </div>
     </section>
 
-    <section id="carsSection" class="home-jobs-section">
+    <section id="carsSection" class="home-jobs-section" style="display:none">
         <div class="home-section-header">
             <div class="home-section-header-left">
                 <div class="home-section-icon home-section-icon-cars">🚗</div>
@@ -2522,6 +2521,22 @@ function redirectByRole(role) {
 
         window.location.href =
             "investor-dashboard.html";
+
+        return;
+    }
+
+    if (role === "revenue") {
+
+        window.location.href =
+            "revenue-dashboard.html";
+
+        return;
+    }
+
+    if (role === "broker") {
+
+        window.location.href =
+            "broker-dashboard.html";
 
         return;
     }
@@ -3962,25 +3977,17 @@ async function loadLocations() {
 
     try {
 
-        const {
-            data,
-            error
-        } =
-            await db
-                .from("locations")
-                .select(
-                    "id, parent_id, name, type, is_active"
-                )
-                .eq(
-                    "is_active",
-                    true
-                );
-
-
-        if (error) {
-
-            throw error;
+        let locationResult = await (window.eedbPublicDb || db)
+            .from("locations")
+            .select("id, parent_id, name, type, is_active")
+            .eq("is_active", true);
+        if (locationResult.error && window.eedbPublicDb) {
+            locationResult = await db.from("locations")
+                .select("id, parent_id, name, type, is_active")
+                .eq("is_active", true);
         }
+        const { data, error } = locationResult;
+        if (error) throw error;
 
 
         locationMap = {};
@@ -4181,7 +4188,57 @@ function getTranslation(key) {
    LOAD PROPERTIES
 ========================================================= */
 
-async function loadProperties() {
+const EEDB_PAGE_SIZE = 50;
+const EEDB_MAX_CATEGORY_ITEMS = 1000;
+window.eedbCurrentPages = window.eedbCurrentPages || {
+  properties: 1, jobs: 1, marketplace: 1, cars: 1
+};
+
+function eedbRenderPaged(areaId, list, category, renderer) {
+  const area = document.getElementById(areaId);
+  if (!area) return;
+
+  list = Array.isArray(list) ? list : [];
+  const totalPages = Math.max(1, Math.ceil(list.length / EEDB_PAGE_SIZE));
+  let page = Number(window.eedbCurrentPages[category] || 1);
+  page = Math.max(1, Math.min(page, totalPages));
+  window.eedbCurrentPages[category] = page;
+
+  renderer(list.slice((page - 1) * EEDB_PAGE_SIZE, page * EEDB_PAGE_SIZE));
+
+  const pagerId = areaId + "Pagination";
+  let pager = document.getElementById(pagerId);
+  if (!pager) {
+    pager = document.createElement("div");
+    pager.id = pagerId;
+    pager.className = "eedb-pagination";
+    area.insertAdjacentElement("afterend", pager);
+  }
+  pager.innerHTML = "";
+  pager.style.display = list.length > EEDB_PAGE_SIZE ? "flex" : "none";
+  if (list.length <= EEDB_PAGE_SIZE) return;
+
+  pager.style.cssText = "display:flex;justify-content:center;align-items:center;gap:12px;padding:18px 8px;flex-wrap:wrap;";
+  function makeButton(label, target, disabled) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = label;
+    button.disabled = disabled;
+    button.style.cssText = "padding:9px 16px;border:1px solid #d0d5dd;border-radius:8px;background:#fff;color:#344054;font-weight:600;";
+    button.addEventListener("click", function() {
+      window.eedbCurrentPages[category] = target;
+      eedbRenderPaged(areaId, list, category, renderer);
+    });
+    pager.appendChild(button);
+  }
+  makeButton("Previous", page - 1, page <= 1);
+  const label = document.createElement("span");
+  label.textContent = "Page " + page + " of " + totalPages + " (" + list.length + " listings)";
+  pager.appendChild(label);
+  makeButton("Next", page + 1, page >= totalPages);
+}
+
+async function loadProperties(cityId) {
 
     if (!db) {
 
@@ -4189,19 +4246,19 @@ async function loadProperties() {
     }
 
 
-    const __cp = window.EEDBCache ? EEDBCache.get("props") : null;
-    if (__cp && __cp.length) {
-        allProperties = __cp;
-        const __ce = document.getElementById("cityFilter");
-        const __cn = __ce ? __ce.value : "all";
-        renderProperties(
-            __cn !== "all"
-                ? allProperties.filter(function(p) { return p.city_id === __cn; })
-                : allProperties
-        );
-    } else {
-        showPropertyLoading();
-    }
+    const __ce = document.getElementById("cityFilter");
+  const __cn = cityId || (__ce ? __ce.value : "all");
+  const __cacheKey = "props_" + __cn;
+  const __cp = window.EEDBCache ? EEDBCache.get(__cacheKey) : null;
+  if (__cp && __cp.length) {
+    allProperties = __cp;
+    window.eedbPropertyLoadedCity = __cn;
+    window.eedbPropertyLoadingCity = null;
+    applyFilters();
+    return;
+  } else {
+    showPropertyLoading();
+  }
 
 
     try {
@@ -4210,8 +4267,9 @@ async function loadProperties() {
             data,
             error
         } =
-            await db
-                .from("properties")
+            await (function() {
+                let query = db
+                    .from("properties")
                 .select(`
                     *,
                     property_images (
@@ -4230,7 +4288,10 @@ async function loadProperties() {
                         ascending: false
                     }
                 )
-                .range(0, 149);
+                ;
+                if (__cn !== "all") query = query.eq("city_id", __cn);
+                return query.range(0, EEDB_MAX_CATEGORY_ITEMS - 1);
+            })();
 
 
         if (error) {
@@ -4240,20 +4301,14 @@ async function loadProperties() {
 
 
         allProperties =
-            data || [];
-        if (window.EEDBCache) { EEDBCache.set("props", allProperties); }
-
-
-        const cityEl = document.getElementById("cityFilter");
-        const cityNow = cityEl ? cityEl.value : "all";
-
-        renderProperties(
-            cityNow !== "all"
-                ? allProperties.filter(function(p) { return p.city_id === cityNow; })
-                : allProperties
-        );
+            eedbSortListings(data || []);
+        if (window.EEDBCache) { EEDBCache.set(__cacheKey, allProperties); }
+    window.eedbPropertyLoadedCity = __cn;
+    window.eedbPropertyLoadingCity = null;
+    applyFilters();
 
     } catch (error) {
+        window.eedbPropertyLoadingCity = null;
 
         console.error(
             "PROPERTY LOAD ERROR:",
@@ -4495,8 +4550,11 @@ function homeGroupByDay(list, cards, noun, singular, plural) {
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const buckets = labels.map(function() { return []; });
     const older = [];
-
+    const pinFeat = [];
+    const pinBroker = [];
     list.forEach(function(entry, index) {
+        if (eedbIsFeatured(entry)) { pinFeat.push(cards[index]); return; }
+        if (entry && entry.broker_id) { pinBroker.push(cards[index]); return; }
         const created = entry && entry.created_at ? new Date(entry.created_at) : null;
         let diff = 9999;
 
@@ -4521,7 +4579,8 @@ function homeGroupByDay(list, cards, noun, singular, plural) {
     }
 
     let html = "";
-
+    if (pinFeat.length) html += section("⭐ Featured " + noun, pinFeat);
+    if (pinBroker.length) html += section("🏢 Broker & Agent " + noun, pinBroker);
     buckets.forEach(function(items, i) {
         if (items.length) html += section(labels[i], items);
     });
@@ -4553,7 +4612,7 @@ function renderHomeMarketplace(list) {
             : "";
 
         const image = photo
-            ? '<img src="' + escapeHTML(photo) + '" alt="' + escapeHTML(item.title || "Marketplace item") + '" class="property-image">'
+            ? '<img' + eedbImgAttrs(photo) + ' alt="' + escapeHTML(item.title || "Marketplace item") + '" class="property-image" loading="lazy" decoding="async">'
             : '<div class="home-card-no-image">🛍️</div>';
 
         const pills = [
@@ -4563,7 +4622,7 @@ function renderHomeMarketplace(list) {
 
         return '<article class="property-card home-marketplace-card">' +
             '<div class="property-image">' + image + homeListingTypeBadge(item.listing_type) + "</div>" +
-            '<div class="property-content">' +
+            '<div class="property-content">' + eedbFeatBadge(item) +
             "<h3>" + escapeHTML(item.title || "Marketplace Item") + "</h3>" +
             (pills ? '<div class="property-details">' + pills + "</div>" : "") +
             '<div class="property-price">' + Number(item.price || 0).toLocaleString() +
@@ -4602,7 +4661,7 @@ function renderHomeCars(list) {
             "Car";
 
         const image = photo
-            ? '<img src="' + escapeHTML(photo) + '" alt="' + escapeHTML(carName) + '" class="property-image">'
+            ? '<img' + eedbImgAttrs(photo) + ' alt="' + escapeHTML(carName) + '" class="property-image" loading="lazy" decoding="async">'
             : '<div class="home-card-no-image">🚗</div>';
 
         const pills = [
@@ -4616,7 +4675,7 @@ function renderHomeCars(list) {
 
         return '<article class="property-card home-car-card">' +
             '<div class="property-image">' + image + homeListingTypeBadge(car.listing_type) + "</div>" +
-            '<div class="property-content">' +
+            '<div class="property-content">' + eedbFeatBadge(car) +
             "<h3>" + escapeHTML(carName) + "</h3>" +
             (pills ? '<div class="property-details">' + pills + "</div>" : "") +
             '<div class="property-price">' + Number(car.price || 0).toLocaleString() +
@@ -4648,7 +4707,8 @@ async function loadHomeMarketplace(cityId = "all", listingType = "all") {
     const __cached = window.EEDBCache ? EEDBCache.get(__ck) : null;
     if (__cached && __cached.length) {
         homeMarketplaceItems = __cached;
-        renderHomeMarketplace(homeMarketplaceItems);
+        eedbRenderPaged("homeMarketplaceArea", homeMarketplaceItems, "marketplace", renderHomeMarketplace);
+        return;
     } else {
         showMarketplaceLoading();
     }
@@ -4681,16 +4741,16 @@ async function loadHomeMarketplace(cityId = "all", listingType = "all") {
             query = query.eq("listing_type", listingType);
         }
 
-        const result = await query;
+        const result = await query.range(0, EEDB_MAX_CATEGORY_ITEMS - 1);
 
         if (result.error) {
             throw result.error;
         }
 
-        homeMarketplaceItems = result.data || [];
+        homeMarketplaceItems = await eedbAttachFlags("marketplace_items", result.data || []);
         if (window.EEDBCache) { EEDBCache.set(__ck, homeMarketplaceItems); }
 
-        renderHomeMarketplace(homeMarketplaceItems);
+        eedbRenderPaged("homeMarketplaceArea", homeMarketplaceItems, "marketplace", renderHomeMarketplace);
 
     } catch (error) {
         console.error("HOME MARKETPLACE ERROR:", error);
@@ -4724,7 +4784,8 @@ async function loadHomeCars(cityId = "all", listingType = "all") {
     const __cached = window.EEDBCache ? EEDBCache.get(__ck) : null;
     if (__cached && __cached.length) {
         homeCars = __cached;
-        renderHomeCars(homeCars);
+        eedbRenderPaged("homeCarsArea", homeCars, "cars", renderHomeCars);
+        return;
     } else {
         showCarLoading();
     }
@@ -4757,16 +4818,16 @@ async function loadHomeCars(cityId = "all", listingType = "all") {
             query = query.eq("listing_type", listingType);
         }
 
-        const result = await query;
+        const result = await query.range(0, EEDB_MAX_CATEGORY_ITEMS - 1);
 
         if (result.error) {
             throw result.error;
         }
 
-        homeCars = result.data || [];
+        homeCars = await eedbAttachFlags("cars", result.data || []);
         if (window.EEDBCache) { EEDBCache.set(__ck, homeCars); }
 
-        renderHomeCars(homeCars);
+        eedbRenderPaged("homeCarsArea", homeCars, "cars", renderHomeCars);
 
     } catch (error) {
         console.error("HOME CARS ERROR:", error);
@@ -4793,7 +4854,9 @@ async function loadHomeJobs(cityId = "all") {
     const __cached = window.EEDBCache ? EEDBCache.get(__ck) : null;
     if (__cached && __cached.length) {
         window.homeJobs = __cached;
-        renderHomeJobs(window.homeJobs);
+        await loadHomeJobActions();
+        eedbRenderPaged("homeJobsArea", window.homeJobs, "jobs", renderHomeJobs);
+        return;
     }
 
     if (!db) {
@@ -4832,7 +4895,7 @@ async function loadHomeJobs(cityId = "all") {
                 {
                     ascending:false
                 }
-            );
+            ).range(0, EEDB_MAX_CATEGORY_ITEMS - 1);
 
         if (error) {
             throw error;
@@ -4841,13 +4904,11 @@ async function loadHomeJobs(cityId = "all") {
         await loadHomeJobActions();
 
         window.homeJobs =
-            data || [];
+            await eedbAttachFlags("jobs", data || []);
 
         if (window.EEDBCache) { EEDBCache.set(__ck, window.homeJobs); }
 
-        renderHomeJobs(
-            window.homeJobs
-        );
+        eedbRenderPaged("homeJobsArea", window.homeJobs, "jobs", renderHomeJobs);
 
     } catch (error) {
 
@@ -4904,17 +4965,17 @@ function renderHomeJobs(list) {
         now.getDate()
     );
 
+    groups.featured = [];
+    groups.broker = [];
     list.forEach(function(job) {
-
+        if (eedbIsFeatured(job)) { groups.featured.push(job); return; }
+        if (job && job.broker_id) { groups.broker.push(job); return; }
         const d =
             new Date(
                 job.created_at
             );
-
         if (isNaN(d.getTime())) {
-
             groups.older.push(job);
-
             return;
         }
 
@@ -4960,6 +5021,8 @@ function renderHomeJobs(list) {
     });
 
     const names = [
+        ["featured","⭐ Featured Jobs"],
+        ["broker","🏢 Broker & Agent Jobs"],
         ["today","Today Jobs"],
         ["yesterday","Yesterday Jobs"],
         ["day2","Before 2 Days Jobs"],
@@ -5035,6 +5098,7 @@ function renderHomeJobs(list) {
                                 class="home-job-card"
                             >
 
+                                ${eedbFeatBadge(job)}
                                 <h3>
                                     ${escapeHTML(
                                         job.title ||
@@ -5187,6 +5251,12 @@ function renderHomeJobs(list) {
     area.innerHTML = html;
 }
 
+/* 50 KB thumbnails: "<name>.jpg" in Supabase storage has a sibling "<name>.thumb.jpg". Old photos have none -> onerror falls back to the full photo. */
+function eedbThumbUrl(u){
+    return (typeof u === "string" && /\/storage\/v1\/object\/public\//.test(u) && !/\.thumb\.jpg(\?|$)/.test(u))
+        ? u.replace(/\.[^.\/?]+(\?.*)?$/, ".thumb.jpg") : u;
+}
+
 function getPropertyImage(
     property
 ) {
@@ -5251,6 +5321,38 @@ function getPropertyImage(
    ESCAPE HTML
 ========================================================= */
 
+/* Featured (Super Admin / City Admin posts) first, then broker + agent posts, then everyone else; newest first inside each group */
+function eedbIsFeatured(x) {
+    return !!x && x.is_featured === true && (!x.featured_until || new Date(x.featured_until) > new Date());
+}
+function eedbRank(x) {
+    return eedbIsFeatured(x) ? 0 : (x && x.broker_id ? 1 : 2);
+}
+function eedbSortListings(list) {
+    return (list || []).map(function (x, i) { return [x, i]; })
+        .sort(function (a, b) { return eedbRank(a[0]) - eedbRank(b[0]) || a[1] - b[1]; })
+        .map(function (p) { return p[0]; });
+}
+function eedbFeatBadge(x) {
+    return eedbIsFeatured(x) ? '<span class="feat-badge">⭐ Featured</span>' : '';
+}
+/* marketplace / cars / jobs lists use short column lists: fetch the featured + broker flags separately.
+   If SQL 23 has not been run yet this silently falls back to the normal order. */
+async function eedbAttachFlags(table, list) {
+    list = list || [];
+    try {
+        if (list.length && typeof db !== "undefined" && db) {
+            const r = await db.from(table).select("id,is_featured,featured_until,broker_id")
+                .in("id", list.map(function (x) { return x.id; }));
+            if (!r.error && r.data) {
+                const m = {};
+                r.data.forEach(function (x) { m[x.id] = x; });
+                list = list.map(function (x) { return m[x.id] ? Object.assign({}, x, m[x.id]) : x; });
+            }
+        }
+    } catch (e) { /* ignore: normal order */ }
+    return eedbSortListings(list);
+}
 function escapeHTML(value) {
 
     if (
@@ -5543,10 +5645,10 @@ function renderProperties(properties) {
     });
 
     grouped.older = [];
-
+    const pinFeat = [];
     properties.forEach(function(property) {
+        if (eedbIsFeatured(property)) { pinFeat.push(property); return; }
         const diff = getDayDifference(property);
-
         if (grouped[diff] !== undefined) {
             grouped[diff].push(property);
         } else {
@@ -5555,11 +5657,33 @@ function renderProperties(properties) {
     });
 
     area.innerHTML = "";
-
     let shownGroups = 0;
 
-    groups.forEach(function(group) {
+    // Keep featured properties in their own section.
+    if (pinFeat.length > 0) {
+        const section = document.createElement("section");
+        section.className = "property-date-section";
 
+        section.innerHTML = `
+            <div class="property-date-heading">
+                <h2>⭐ Featured Property</h2>
+                <span>${pinFeat.length} ${pinFeat.length === 1 ? "Property" : "Properties"}</span>
+            </div>
+        `;
+
+        const grid = document.createElement("div");
+        grid.className = "property-grid";
+
+        pinFeat.forEach(function(property) {
+            grid.appendChild(createPropertyCard(property));
+        });
+
+        section.appendChild(grid);
+        area.appendChild(section);
+        shownGroups++;
+    }
+
+    groups.forEach(function(group) {
         const items = grouped[group.days];
 
         if (!items || items.length === 0) return;
@@ -5678,13 +5802,13 @@ function createPropertyCard(
             ? `
                 <img
                     class="property-image"
-                    src="${escapeHTML(imageUrl)}"
+                    loading="lazy"
+                    decoding="async"
+                    ${eedbImgAttrs(imageUrl)}
                     alt="${escapeHTML(
                         property.title ||
                         "Property"
                     )}"
-                    loading="lazy"
-                    onerror="this.style.display='none';"
                 >
             `
 
@@ -5780,6 +5904,7 @@ function createPropertyCard(
 
         <div class="property-content">
 
+            ${eedbFeatBadge(property)}
             <div class="property-top">
 
                 <h3 class="property-title">
@@ -5879,7 +6004,7 @@ function createPropertyCard(
 ========================================================= */
 
 function shareProperty(propertyId, title){
-    const url = (window.EEDB_SITE||'https://devidesisay19-cell.github.io/eedb-app/') + 'property-details.html?id='+encodeURIComponent(propertyId);
+    const url = (window.EEDB_SITE||'https://easternethiopiandigitalbroker.com/') + 'property-details.html?id='+encodeURIComponent(propertyId);
     if(navigator.share){ navigator.share({title:title||'Property', text:title||'Property listing', url}).catch(()=>{}); return; }
     if(navigator.clipboard){ navigator.clipboard.writeText(url).then(()=>alert('Property link copied.')).catch(()=>window.prompt('Copy property link:',url)); return; }
     window.prompt('Copy property link:',url);
@@ -5966,11 +6091,19 @@ function applyFilters() {
 
     const showProperties =
         type === "all" ||
+        type === "property" ||
         type === "rent" ||
         type === "sell";
 
+    if (type === "all" || type === "property" || type === "rent" || type === "sell") {
+        window.eedbCurrentPages.properties = 1;
+    }
+    if (showJobs) window.eedbCurrentPages.jobs = 1;
+    if (showMarketplace) window.eedbCurrentPages.marketplace = 1;
+    if (showCars) window.eedbCurrentPages.cars = 1;
+
     if (propertySection) {
-        propertySection.style.display = "";
+        propertySection.style.display = showProperties ? "" : "none";
     }
 
     if (jobsSection) {
@@ -6037,6 +6170,14 @@ function applyFilters() {
         }
 
         return;
+    }
+
+    if (
+        window.eedbPropertyLoadedCity !== cityId &&
+        window.eedbPropertyLoadingCity !== cityId
+    ) {
+        window.eedbPropertyLoadingCity = cityId;
+        loadProperties(cityId);
     }
 
     const minPriceElement =
@@ -6168,7 +6309,7 @@ function applyFilters() {
             return true;
         });
 
-    renderProperties(filtered);
+    eedbRenderPaged("propertyArea", filtered, "properties", renderProperties);
 }
 
 /* =========================================================
@@ -6190,7 +6331,7 @@ function resetFilters() {
             "typeFilter"
         )
         .value =
-        "all";
+        "property";
 
 
     document
@@ -6229,7 +6370,7 @@ function resetFilters() {
 
 /* ---- Hero buttons: go straight to the matching section (all cities; city filter stays available) ---- */
 function openFinder(kind) {
-    const type = kind === "property" ? "all" : kind;
+    const type = kind === "property" ? "property" : kind;
 
     const t = document.getElementById("typeFilter");
     const c = document.getElementById("cityFilter");
@@ -6542,14 +6683,10 @@ async function initializeApp() {
     });
 
     /* Everything below loads only the selected city (properties are filtered right after download). */
-    const startCity = (document.getElementById("cityFilter") || {}).value || "all";
-
-    await Promise.all([
-        safeStep("loadProperties", loadProperties),
-        safeStep("loadHomeJobs", function() { return loadHomeJobs(startCity); }),
-        safeStep("loadHomeMarketplace", function() { return loadHomeMarketplace(startCity); }),
-        safeStep("loadHomeCars", function() { return loadHomeCars(startCity); })
-    ]);
+    /* Home opens with PROPERTY only; job / used items / cars load only when their button is tapped. */
+    await safeStep("eedbFeed.start", function() {
+        return window.eedbFeed.start();
+    });
 
     console.log(
         "EASTERN ETHIOPIA GENERAL DIGITAL BROKER INDEX READY"
@@ -6613,6 +6750,7 @@ if ("serviceWorker" in navigator) {
 }
 </script>
 
+<script src="feed.js"></script>
 <script src="site-config.js"></script>
 <script src="account.js"></script>
 </body>

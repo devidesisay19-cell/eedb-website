@@ -1,0 +1,20 @@
+# EEDB public CDN cache headers (/_cdn/* only).
+# Code in functions/_lib/core.js already sends s-maxage=604800 (7 days) for
+# detail/contacts/feed/media. This file is a safety net so the shared edge
+# cache respects those values even if a response is served statically.
+# Auth/chat/payments/dashboards are NOT under /_cdn/ and are never cached here.
+/_cdn/media/*
+  Cache-Control: public, max-age=604800, s-maxage=604800, immutable
+  X-Content-Type-Options: nosniff
+
+/_cdn/detail/*
+  Cache-Control: public, max-age=30, s-maxage=604800, stale-while-revalidate=120
+
+/_cdn/contacts/*
+  Cache-Control: public, max-age=30, s-maxage=604800, stale-while-revalidate=120
+
+/_cdn/rest/*
+  Cache-Control: public, max-age=20, s-maxage=604800, stale-while-revalidate=60
+
+/_cdn/purge
+  Cache-Control: no-store

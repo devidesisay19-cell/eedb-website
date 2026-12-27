@@ -99,6 +99,16 @@ function redirectByRole(role) {
         return true;
     }
 
+    if (normalizedRole === "revenue") {
+        window.location.href = "revenue-dashboard.html";
+        return true;
+    }
+
+    if (normalizedRole === "broker") {
+        window.location.href = "broker-dashboard.html";
+        return true;
+    }
+
     if (normalizedRole === "agent") {
         window.location.href = "agent-dashboard.html";
         return true;

@@ -4,6 +4,7 @@
 <link rel="preconnect" href="https://ubkfrpkapqnlaiscrxim.supabase.co" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co https://easternethiopindigitalbroker.pages.dev https://easternethiopiandigitalbroker.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://easternethiopindigitalbroker.pages.dev https://easternethiopiandigitalbroker.com; font-src 'self' data:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Details | Eastern Ethiopia Digital Broker</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0"></script>
@@ -53,7 +54,9 @@ h2{font-size:17px;margin:16px 0 8px}
 .lightbox .x{position:absolute;top:14px;right:20px;color:#fff;font-size:34px;cursor:pointer}
 </style>
 <script src="offline-banner.js"></script>
+<script src="cdn-config.js"></script>
 <script src="perf.js"></script>
+<script src="nav-back.js"></script>
 </head>
 <body>
 <header>
@@ -108,6 +111,8 @@ const client = window.supabase.createClient(
   "https://ubkfrpkapqnlaiscrxim.supabase.co",
   "sb_publishable_5EokG_AyxU4BvcMiq1zyqg_B-NIMoeE"
 );
+const publicReadClient = window.eedbCreatePublicReadClient
+  ? window.eedbCreatePublicReadClient("https://ubkfrpkapqnlaiscrxim.supabase.co", "sb_publishable_5EokG_AyxU4BvcMiq1zyqg_B-NIMoeE") : null;
 
 const params = new URLSearchParams(location.search);
 const kind = params.get("kind") === "car" ? "car" : "marketplace";
@@ -120,7 +125,8 @@ const $ = (i) => document.getElementById(i);
 const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 function goBack(){
-  if (history.length > 1) history.back(); else location.href = "index.html";
+  /* previous page of this app -> history.back() (list state is restored); opened directly -> the same category list */
+  eedbGoBack("index.html?category=" + kind);
 }
 
 function fail(msg){
@@ -216,11 +222,23 @@ function contactCard(c, label){
 
 async function loadContacts(){
   let rows = [];
+  let brokerRows = [];
+  try {
+    const pc = await (window.eedbContactRpc ? window.eedbContactRpc(client, "eedb_post_contacts", { p_kind: kind, p_id: id }) : client.rpc("eedb_post_contacts", { p_kind: kind, p_id: id })); // CDN shared cache first (detail view only)
+    if (!pc.error && Array.isArray(pc.data)) brokerRows = pc.data;   // broker posts: broker + posting agent only
+  } catch (e) { /* fall back to city contacts */ }
+  if (brokerRows.length) {
+    $("contactList").innerHTML = brokerRows.map((c) => contactCard(c, c.role === "broker" ? "🏢 Broker" : "🤝 Agent")).join("");
+    let lw0 = document.getElementById("leadMount");
+    if (!lw0) { lw0 = document.createElement("div"); lw0.id = "leadMount"; lw0.style.marginTop = "14px"; $("contactList").parentNode.insertBefore(lw0, $("contactList").nextSibling); }
+    EEDBLead.mount(lw0, { client, kind, id, city_id: item.city_id, title: $("title").textContent });
+    return;
+  }
   if (item.city_id) {
-    let res = await client.rpc("get_listing_contacts", { p_city_id: item.city_id });
+    let res = await (window.eedbContactRpc ? window.eedbContactRpc(client, "get_listing_contacts", { p_city_id: item.city_id }) : client.rpc("get_listing_contacts", { p_city_id: item.city_id })); // CDN shared cache first
     if (res.error || !Array.isArray(res.data)) {
       // Fallback: the contact function already used by property-details.html
-      res = await client.rpc("get_property_contacts", { p_city_id: item.city_id });
+      res = await (window.eedbContactRpc ? window.eedbContactRpc(client, "get_property_contacts", { p_city_id: item.city_id }) : client.rpc("get_property_contacts", { p_city_id: item.city_id })); // CDN shared cache first
     }
     if (!res.error && Array.isArray(res.data)) rows = res.data;
   }
@@ -245,31 +263,62 @@ async function loadContacts(){
 }
 
 function share(){
-  const url = (window.EEDB_SITE||"https://devidesisay19-cell.github.io/eedb-app/") + "listing-details.html?kind=" + kind + "&id=" + encodeURIComponent(id);
+  const url = (window.EEDB_SITE||"https://easternethiopiandigitalbroker.com/") + "listing-details.html?kind=" + kind + "&id=" + encodeURIComponent(id);
   const title = $("title").textContent;
   if (navigator.share) { navigator.share({ title, text: title, url }).catch(() => {}); return; }
   if (navigator.clipboard) { navigator.clipboard.writeText(url).then(() => alert("Link copied.")).catch(() => prompt("Copy link:", url)); return; }
   prompt("Copy link:", url);
 }
 
+
+// Locations change rarely: reuse the browser cache for 1 hour (the CDN
+// detail gateway already caches them 300s server-side). Same rows, same render.
+async function loadLocationsCached(publicDb) {
+  try {
+    const cached = (window.EEDBCache && EEDBCache.getAny) ? EEDBCache.getAny("locations_active") : null;
+    if (cached && cached.d && Date.now() - (cached.t || 0) < 3600 * 1000) return cached.d;
+    let locRes = await publicDb.from("locations").select("id,parent_id,name,type").eq("is_active", true).limit(1000);
+    if (locRes.error && publicReadClient) locRes = await client.from("locations").select("id,parent_id,name,type").eq("is_active", true).limit(1000);
+    if (locRes.error) throw locRes.error;
+    const rows = locRes.data || [];
+    if (window.EEDBCache && rows.length) { try { EEDBCache.set("locations_active", rows); } catch (e) {} }
+    return rows;
+  } catch (e) {
+    const cached = (window.EEDBCache && EEDBCache.getAny) ? EEDBCache.getAny("locations_active") : null;
+    if (cached && cached.d) return cached.d; // offline/stale fallback, then live error behaviour is unchanged for first visit
+    throw e;
+  }
+}
+
 (async function init(){
   if (!id) { fail("Listing ID is missing."); return; }
   try {
-    const res = await client.from(table).select("*").eq("id", id).maybeSingle();
+    const publicDb = publicReadClient || client;
+    const columns = kind === "car"
+      ? "id,title,description,brand,model,year,condition,transmission,fuel_type,color,mileage,listing_type,price,price_unit,city_id,contact_phone,photo_urls,status,created_at,updated_at"
+      : "id,title,description,category,condition,listing_type,price,price_unit,city_id,contact_phone,photo_urls,status,created_at,updated_at";
+    let res = await publicDb.from(table).select(columns).eq("id", id).eq("status", "published").limit(1);
+    if (res.error && publicReadClient) {
+      const fallback = await client.from(table).select(columns).eq("id", id).eq("status", "published").limit(1);
+      if (!fallback.error) res = fallback;
+    }
     if (res.error) throw res.error;
-    if (!res.data) { fail("This listing is not available (it may have been sold, hidden, or removed)."); return; }
-    item = res.data;
-    photos = Array.isArray(item.photo_urls) ? item.photo_urls.filter(Boolean) : [];
-
-    const locRes = await client.from("locations").select("id,parent_id,name,type").eq("is_active", true);
-    locations = locRes.data || [];
+    if (!res.data || !res.data.length) { fail("This listing is not available (it may have been sold, hidden, or removed)."); return; }
+    item = res.data[0];
+    photos = Array.isArray(item.photo_urls) ? item.photo_urls.filter(Boolean).map((u) => window.eedbMedia ? window.eedbMedia(u) : u) : [];
 
     renderInfo();
     renderGallery();
     $("shareBtn").onclick = share;
     $("loading").style.display = "none";
     $("content").style.display = "block";
-    await loadContacts();
+
+    // Speed: contacts need only kind/id/city (known now) — start them in
+    // parallel with locations instead of waiting for the 1000-row download.
+    const contactsPromise = loadContacts();
+    try { locations = await loadLocationsCached(publicDb); } catch (e) { console.warn("Locations unavailable, showing without location names.", e); }
+    renderInfo(); // re-render location names once locations are known (same output as before)
+    await contactsPromise;
   } catch (e) {
     console.error(e);
     fail("Could not load details: " + (e.message || e));

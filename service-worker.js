@@ -1,8 +1,9 @@
-const CACHE_NAME = "eedb-pwa-v6";
+const CACHE_NAME = "eedb-pwa-v20";
 
 const APP_SHELL = [
   "./",
   "./index.html",
+  "./feed.js",
   "./manifest.json",
   "./icons/icon-192.png",
   "./icons/icon-512.png",

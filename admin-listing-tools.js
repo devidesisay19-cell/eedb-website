@@ -274,11 +274,8 @@
     const urls = [];
     for (const file of state.files) {
       const path = `${me.id}/${id}/${Date.now()}-${safeFileName(file.name)}`;
-      const upload = await EEDB.client.storage.from(bucket).upload(path, file, {
-        cacheControl: "3600", upsert: false, contentType: file.type
-      });
-      if (upload.error) throw upload.error;
-      const publicUrl = EEDB.client.storage.from(bucket).getPublicUrl(upload.data.path).data.publicUrl;
+      await EEDB.uploadPhoto(bucket, path, file);
+      const publicUrl = EEDB.client.storage.from(bucket).getPublicUrl(path).data.publicUrl;
       urls.push(publicUrl);
     }
     return state.existing.concat(urls).slice(0, 5);
@@ -292,7 +289,7 @@
         const markerIndex = String(url).indexOf(marker);
         if (markerIndex >= 0) {
           const objectPath = decodeURIComponent(String(url).slice(markerIndex + marker.length));
-          await EEDB.client.storage.from(bucket).remove([objectPath]);
+          await EEDB.client.storage.from(bucket).remove([objectPath, EEDB.thumbPath(objectPath)]);
         }
       } catch (error) {
         console.warn("Could not remove storage object:", error);
@@ -348,6 +345,7 @@
       }).eq("id", id);
       if (photoResult.error) throw photoResult.error;
       await removeStoredPhotos(state.kind);
+      if (window.eedbCdnPurge) eedbCdnPurge(EEDB.client, tableFor(state.kind));   // optional: fresher public lists (no-op when the CDN is off)
       close();
       toast(`${isCar ? "Car" : "Marketplace item"} saved.`, "success");
       if (isCar) await loadCarsAdmin(); else await loadMarketplaceAdmin();

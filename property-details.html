@@ -6,6 +6,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 
 <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co https://easternethiopindigitalbroker.pages.dev https://easternethiopiandigitalbroker.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://easternethiopindigitalbroker.pages.dev https://easternethiopiandigitalbroker.com; font-src 'self' data:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
 
 <meta
     name="viewport"
@@ -604,7 +605,9 @@ header {
 </style>
 
 <script src="offline-banner.js"></script>
+<script src="cdn-config.js"></script>
 <script src="perf.js"></script>
+<script src="nav-back.js"></script>
 </head>
 
 
@@ -869,6 +872,9 @@ const supabaseClient =
         supabaseUrl,
         supabaseAnonKey
     );
+const publicReadClient = window.eedbCreatePublicReadClient
+    ? window.eedbCreatePublicReadClient(supabaseUrl, supabaseAnonKey)
+    : null;
 
 
 /* =====================================================
@@ -951,43 +957,22 @@ async function loadProperty() {
         }
 
 
-        const {
-            data,
-            error
-        } = await eedbWithTimeout(supabaseClient
+        let propertyResult = await eedbWithTimeout((publicReadClient || supabaseClient)
                 .from("properties")
-
             .select(`
-                id,
-                owner_id,
-                title,
-                listing_type,
-                price,
-                location,
-                bedrooms,
-                description,
-                status,
-                is_featured,
-                featured_until,
-                updated_at,
-                reviewed_by,
-                reviewed_at,
-                rejection_reason,
-                created_at,
-                region_id,
-                zone_id,
-                city_id,
-                woreda_id,
-                area_id
+                id,title,listing_type,price,location,bedrooms,description,status,
+                is_featured,featured_until,updated_at,created_at,region_id,zone_id,city_id,woreda_id,area_id
             `)
-
-            .eq(
-                "id",
-                propertyId
-            )
-
-            .single(), 15000);
-
+            .eq("id", propertyId)
+            .in("status", ["published", "approved", "active"])
+            .limit(1), 15000);
+        if (propertyResult.error && publicReadClient) {
+            const fallback = await eedbWithTimeout(supabaseClient.from("properties")
+                .select("id,title,listing_type,price,location,bedrooms,description,status,is_featured,featured_until,updated_at,created_at,region_id,zone_id,city_id,woreda_id,area_id")
+                .eq("id", propertyId).in("status", ["published", "approved", "active"]).limit(1), 15000);
+            if (!fallback.error) propertyResult = fallback;
+        }
+        const { data, error } = propertyResult;
 
         if (error) {
 
@@ -1000,17 +985,14 @@ async function loadProperty() {
         }
 
 
-        if (!data) {
-
-            throw new Error(
-                "Property not found."
-            );
-
+        const publicProperty = Array.isArray(data) ? data[0] : data;
+        if (!publicProperty) {
+            throw new Error("Property not found or not publicly available.");
         }
-
-
-        if(!['published','approved','active'].includes(data.status)){ throw new Error('This property is not currently available to the public.'); }
-        property = data;
+        if (publicProperty.status !== "published") {
+            throw new Error("This property is not currently available to the public.");
+        }
+        property = publicProperty;
 
 
         /* =========================
@@ -1086,15 +1068,21 @@ async function loadPropertyContacts() {
     }
 
 
+    /* Broker posts: show only the broker and the agent who posted it */
+    try {
+        const pc = await (window.eedbContactRpc ? window.eedbContactRpc(supabaseClient, "eedb_post_contacts", { p_kind: "property", p_id: property.id }) : supabaseClient.rpc("eedb_post_contacts", { p_kind: "property", p_id: property.id })); // CDN shared cache first (detail view only)
+        if (!pc.error && Array.isArray(pc.data) && pc.data.length) {
+            contacts = pc.data.map(function (r) {
+                return { role: "agent", full_name: r.full_name, phone: r.phone };
+            });
+            return;
+        }
+    } catch (e) { /* fall back to city contacts */ }
+
     const {
         data,
         error
-    } = await supabaseClient.rpc(
-        "get_listing_contacts",
-        {
-            p_city_id: property.city_id
-        }
-    );
+    } = await (window.eedbContactRpc ? window.eedbContactRpc(supabaseClient, "get_listing_contacts", { p_city_id: property.city_id }) : supabaseClient.rpc("get_listing_contacts", { p_city_id: property.city_id })); // CDN shared cache first
 
 
     if (error) {
@@ -1112,7 +1100,7 @@ async function loadPropertyContacts() {
 
 
     contacts = Array.isArray(data) ? data : [];
-    
+
 }
 
 
@@ -1122,11 +1110,7 @@ async function loadPropertyContacts() {
 
 async function loadPropertyImages() {
 
-    const {
-        data,
-        error
-    } = await supabaseClient
-
+    let imageResult = await (publicReadClient || supabaseClient)
         .from("property_images")
 
         .select(`
@@ -1146,7 +1130,13 @@ async function loadPropertyImages() {
                 ascending: true
             }
         );
-
+    if (imageResult.error && publicReadClient) {
+        const fallback = await supabaseClient.from("property_images")
+            .select("id,storage_path,display_order").eq("property_id", property.id)
+            .order("display_order", { ascending: true });
+        if (!fallback.error) imageResult = fallback;
+    }
+    const { data, error } = imageResult;
 
     if (error) {
 
@@ -1187,7 +1177,7 @@ async function loadPropertyImages() {
                     photos.push({
                         id: image.id,
                         url:
-                            result.data.publicUrl,
+                            (window.eedbMedia ? eedbMedia(result.data.publicUrl) : result.data.publicUrl),
                         display_order:
                             image.display_order
                     });
@@ -1314,7 +1304,7 @@ function displayProperty() {
 }
 
 
-function shareCurrentProperty(){ const url=(window.EEDB_SITE||'https://devidesisay19-cell.github.io/eedb-app/')+'property-details.html?id='+encodeURIComponent(new URLSearchParams(location.search).get('id')||''); if(navigator.share){navigator.share({title:property?.title||'Property',text:'Eastern Ethiopia Digital Broker property',url}).catch(()=>{});return;} if(navigator.clipboard){navigator.clipboard.writeText(url).then(()=>alert('Property link copied.')).catch(()=>window.prompt('Copy property link:',url));} else window.prompt('Copy property link:',url); }
+function shareCurrentProperty(){ const url=(window.EEDB_SITE||'https://easternethiopiandigitalbroker.com/')+'property-details.html?id='+encodeURIComponent(new URLSearchParams(location.search).get('id')||''); if(navigator.share){navigator.share({title:property?.title||'Property',text:'Eastern Ethiopia Digital Broker property',url}).catch(()=>{});return;} if(navigator.clipboard){navigator.clipboard.writeText(url).then(()=>alert('Property link copied.')).catch(()=>window.prompt('Copy property link:',url));} else window.prompt('Copy property link:',url); }
 
 /* =====================================================
    DISPLAY CONTACTS
@@ -2177,18 +2167,8 @@ function showError(
 
 function goBack() {
 
-    if (
-        window.history.length > 1
-    ) {
-
-        window.history.back();
-
-    } else {
-
-        window.location.href =
-            "index.html";
-
-    }
+    /* previous page of this app -> history.back() (list state is restored); opened directly -> home */
+    eedbGoBack("index.html?category=property");
 
 }
 

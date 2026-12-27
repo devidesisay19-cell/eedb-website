@@ -4,6 +4,7 @@
 <link rel="preconnect" href="https://ubkfrpkapqnlaiscrxim.supabase.co" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co https://easternethiopindigitalbroker.pages.dev https://easternethiopiandigitalbroker.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://easternethiopindigitalbroker.pages.dev https://easternethiopiandigitalbroker.com; font-src 'self' data:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Investor Overview | Eastern Ethiopia Digital Broker</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0"></script>
@@ -34,10 +35,11 @@ th,td{padding:9px 6px;text-align:right;border-bottom:1px solid #eef2f6}th:first-
 .sto-bar{height:14px;background:#e4e7ec;border-radius:8px;overflow:hidden;margin:8px 0}.sto-bar i{display:block;height:100%;background:#1e88e5}.sto-bar.warn i{background:#fb8c00}.sto-bar.full i{background:#d92d20}
 </style>
 <script src="offline-banner.js"></script>
+<script src="cdn-config.js"></script>
 <script src="perf.js"></script>
 </head>
 <body>
-<header><div><h1>📈 Investor Overview</h1><small>Eastern Ethiopia Digital Broker</small></div><div><button onclick="window.print()">Print / PDF</button> <button id="backBtn" onclick="location.href='admin-dashboard.html'">← Admin</button><button id="outBtn" style="display:none">Logout</button></div></header>
+<header><div><h1>📈 Investor Overview</h1><small>Eastern Ethiopia Digital Broker</small></div><div><button onclick="location.href='revenue-dashboard.html'">💰 Revenue</button> <button onclick="window.print()">Print / PDF</button> <button id="backBtn" onclick="location.href='admin-dashboard.html'">← Admin</button><button id="outBtn" style="display:none">Logout</button></div></header>
 <main id="app"><div class="msg">Loading…</div></main>
 <script>
 const client = window.supabase.createClient("https://ubkfrpkapqnlaiscrxim.supabase.co","sb_publishable_5EokG_AyxU4BvcMiq1zyqg_B-NIMoeE");
@@ -89,24 +91,28 @@ function render(d){
    [['listings','New listings','#1e88e5'],['leads','New leads','#fb8c00'],['users','New users','#43a047']].map(x=>'<div><div style="font-size:12px;color:#667085">'+x[1]+' · <b style="color:#172033">'+num(sum(x[0]))+'</b></div>'+spark(daily,x[0],x[2])+'</div>').join('')+'</div></div>'+
   '<div class="card"><h2>City performance</h2><div class="tw"><table><tr><th>City</th><th>Properties</th><th>Market</th><th>Cars</th><th>Jobs</th><th>Agents</th><th>Leads</th><th>Won</th><th>Revenue (ETB)</th></tr>'+
    cities.map(c=>'<tr><td><b>'+esc(c.city)+'</b></td><td>'+c.properties+'</td><td>'+c.marketplace+'</td><td>'+c.cars+'</td><td>'+c.jobs+'</td><td>'+c.agents+'</td><td>'+c.leads+'</td><td>'+c.leads_won+'</td></tr>').join('')+'</table></div></div>'+
-  '<div class="card rep"><h2>Daily report</h2><div class="row"><input type="date" id="repDate"><button onclick="loadReport()">Show report</button></div><div id="repOut"><span class="muted">Choose a date and press Show report.</span></div></div>'+
-  '<div class="card"><h2>Storage</h2><div id="stoOut"><span class="muted">Loading storage...</span></div></div>'+
+  '<div class="card rep"><h2>Daily report</h2><div class="row"><input type="date" id="repDate"><button onclick="loadReport()">Show report</button></div><div id="repOut"><span class="muted">Choose a date and press Show report.</span></div><div id="repAdmins"></div></div>'+
+  '<div class="card"><h2>Platform usage</h2><div id="stoOut"><span class="muted">Loading usage...</span></div></div>'+
   '<div class="foot">Generated '+new Date(d.generated_at).toLocaleString()+' · figures include demo data until it is removed</div>';
 }
 
 async function loadStorage(){
-  const {data, error} = await client.rpc('eedb_storage_status');
+  const {data, error} = await client.rpc('eedb_usage_status');
   if(error){ $('stoOut').innerHTML = '<span class="muted">'+esc(error.message)+'</span>'; return; }
   const mb = b => (Number(b||0)/1048576).toFixed(1);
-  const p = Math.min(100, Number(data.percent)||0);
-  const cls = data.full ? 'full' : (p >= 80 ? 'warn' : '');
-  const note = data.full
-    ? '<b style="color:#d92d20">Storage is full: photo uploads and publishing are blocked.</b>'
-    : (p >= 80 ? '<b style="color:#fb8c00">Storage is almost full.</b>' : 'Storage is healthy.');
+  const row = (label, d, note) => {
+    const p = Math.min(100, Number(d && d.percent)||0);
+    const cls = p >= 90 ? 'full' : (p >= 80 ? 'warn' : '');
+    return '<div style="margin-bottom:12px"><div><b>'+label+'</b></div>'+
+      '<div class="sto-bar '+cls+'"><i style="width:'+p+'%"></i></div>'+
+      '<div>'+mb(d && d.used_bytes)+' MB of '+mb(d && d.limit_bytes)+' MB ('+p+'%)'+(note||'')+'</div></div>';
+  };
+  const bw = data.bandwidth || {};
+  const bwNote = bw.updated_at ? ' · updated '+esc(bw.updated_at)+' UTC' : ' · not entered yet';
   $('stoOut').innerHTML =
-    '<div class="sto-bar '+cls+'"><i style="width:'+p+'%"></i></div>'+
-    '<div>'+mb(data.used_bytes)+' MB used of '+mb(data.limit_bytes)+' MB ('+p+'%)</div>'+
-    '<div style="margin-top:6px">'+note+'</div>';
+    row('Storage (photos)', data.storage) +
+    row('Database', data.database) +
+    row('Bandwidth (this month)', bw, bwNote);
 }
 
 function repNum(v){ return Number(v)||0; }
@@ -116,7 +122,7 @@ async function loadReport(){
   const {data, error} = await client.rpc('eedb_daily_report', {report_date: d});
   if(error){ $('repOut').innerHTML = '<span class="muted">'+esc(error.message)+'</span>'; return; }
   const rows = (data||[]).filter(r => ['prop_rent','prop_sale','jobs','mkt_sell','mkt_rent','car_sell','car_rent','prop_sold','prop_rented','mkt_sold','mkt_rented','car_sold','car_rented'].some(k => repNum(r[k])>0));
-  if(!rows.length){ $('repOut').innerHTML = '<span class="muted">No activity on '+esc(d)+'.</span>'; return; }
+  if(!rows.length){ $('repOut').innerHTML = '<span class="muted">No activity on '+esc(d)+'.</span>'; if(window.eedbCityAdminReport) window.eedbCityAdminReport(client, d, $('repAdmins')); return; }
   const newOf = r => repNum(r.prop_rent)+repNum(r.prop_sale)+repNum(r.jobs)+repNum(r.mkt_sell)+repNum(r.mkt_rent)+repNum(r.car_sell)+repNum(r.car_rent);
   const doneOf = r => repNum(r.prop_sold)+repNum(r.prop_rented)+repNum(r.mkt_sold)+repNum(r.mkt_rented)+repNum(r.car_sold)+repNum(r.car_rented);
   const cols = [
@@ -133,12 +139,14 @@ async function loadReport(){
   const body = rows.map(r => '<tr><td><b>'+esc(r.city_name)+'</b></td>'+cols.map(c=>'<td>'+c[1](r)+'</td>').join('')+'</tr>').join('');
   const totals = '<tr><td><b>ALL CITIES</b></td>'+cols.map(c=>'<td><b>'+rows.reduce((t,r)=>t+c[1](r),0)+'</b></td>').join('')+'</tr>';
   $('repOut').innerHTML = '<div class="tw"><table>'+head+body+totals+'</table></div>';
+  if(window.eedbCityAdminReport) window.eedbCityAdminReport(client, d, $('repAdmins'));
 }
 $('repDate') && ($('repDate').value = new Date().toLocaleDateString('en-CA'));
 window.eedbClient = client;
 eedbWatchdog('app', 20000);
 init().catch(function(e){ gate((e&&e.message)||'Could not load. Check your connection.'); });
 </script>
+<script src="city-admin-report.js"></script>
 <script src="notify.js"></script>
 <script src="site-config.js"></script>
 <script src="account.js"></script>
