@@ -28,7 +28,7 @@
   var CATS = {
     property: {
       table: "properties", area: "propertyArea", section: "propertiesSection", count: null,
-      select: "id,title,name,listing_type,type,property_type,price,bedrooms,bathrooms,area_size,size,region_id,zone_id,city_id,woreda_id,area_id,location,is_featured,featured_until,broker_id,status,created_at,property_images ( id, storage_path, display_order )", // explicit list (was select-all): only fields the home card renders
+      select: "id,title,listing_type,price,bedrooms,region_id,zone_id,city_id,woreda_id,area_id,location,description,is_featured,featured_until,broker_id,status,created_at,property_images ( id, storage_path, display_order )", // explicit list (was select-all): only live DB columns the home card renders (name/type/property_type/bathrooms/area_size/size do not exist in properties)
       searchCols: ["title", "description", "location"],
       price: true, flags: false,
       render: function (rows) { return window.renderProperties(rows); },
